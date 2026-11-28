@@ -2,6 +2,15 @@
 
 Notable changes to this plugin. Versions match the release tags.
 
+## Unreleased
+
+### Changed
+
+- A video whose summary note is already in the vault counts as summarized, so a video summarized on another device is marked complete in the feed and skipped by auto summarize once the note has synced. When a sync service changes the plugin's `data.json`, the plugin re-reads it and merges the summarized marks instead of overwriting them.
+- 볼트에 요약 노트가 이미 있는 영상은 요약한 것으로 봅니다. 다른 기기에서 요약한 영상은 노트가 동기화되면 피드에 완료로 표시되고 자동 요약에서도 건너뜁니다. 동기화로 플러그인의 `data.json`이 바뀌면 덮어쓰지 않고 다시 읽어 요약 완료 표시를 합칩니다.
+- Settings show each channel in its own section headed by the channel name, with a separate remove button, instead of one long list.
+- 설정에서 채널을 한 줄로 이어 붙이지 않고, 채널마다 채널명을 제목으로 한 구역으로 나누고 삭제 버튼을 따로 두었습니다.
+
 ## 1.2.0
 
 ### Added

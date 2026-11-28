@@ -71,7 +71,7 @@ Add a YouTube Data API key and channels in settings to see each channel's latest
 
 ### Auto summarize
 
-Turn on **Auto summarize** for a channel under Settings → Monitored channels to have its new videos summarized into notes without clicking anything.
+Each channel has its own section in settings, headed by the channel name. Turn on **Auto summarize** there to have its new videos summarized into notes without clicking anything.
 
 - **Which videos**: regular videos (no Shorts) uploaded after you turned the toggle on, and not summarized yet. Videos that were already up when you turned it on are left alone.
 - **When**: once at least one day has passed since upload. The wait gives YouTube time to generate automatic captions.
@@ -79,6 +79,7 @@ Turn on **Auto summarize** for a channel under Settings → Monitored channels t
 - **Captions still missing**: this is not treated as a failure. The video is tried again at the next daily check, with no notice.
 - **Model errors**: if the AI provider fails after the request was sent, you get a notice and the video is not retried automatically until Obsidian restarts, so a failing video does not keep costing money. Summarize it from the feed to retry by hand.
 - **Where**: notes go to the channel's save folder, or the subscription save folder if none is set. A notice appears for each note created.
+- **Several devices**: a video counts as summarized when its summary note is in the vault (frontmatter tag `youtube-summary` and the video `url`), so a video summarized on one device, automatically or by hand, is not summarized again on another once the note has synced. If your sync also carries the plugin's `data.json`, the plugin re-reads it when it changes and merges the summarized marks. Two devices that check before the note has synced can still both summarize the same video.
 - **Limit**: only the latest videos in the feed (the per-channel number, 1–10) are considered, so a channel that uploads more than that within a day can have videos skipped.
 
 Auto summarize sends captions to your AI provider and uses its paid quota without asking each time. Each daily check also uses two YouTube Data API quota units per channel.

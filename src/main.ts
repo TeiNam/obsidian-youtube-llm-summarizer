@@ -13,7 +13,7 @@ import {
   VIEW_TYPE_YOUTUBE_SUMMARIZER,
 } from "./views/SidebarView";
 import { SettingsTab } from "./settings/SettingsTab";
-import { NoteCreator } from "./services/NoteCreator";
+import { findSummarizedVideoIds, NoteCreator } from "./services/NoteCreator";
 import { SummarizerService } from "./services/SummarizerService";
 import { AiModelClient } from "./services/AiModelClient";
 import { requestHttp } from "./services/http";
@@ -158,9 +158,32 @@ export default class YouTubeSummarizerPlugin extends Plugin {
     await this.saveSettings();
   }
 
-  /** API 키 값을 비밀 저장소에서 채운 설정. 서비스와 뷰에는 항상 이 결과를 넘긴다 */
+  /**
+   * API 키 값을 비밀 저장소에서 채운 설정. 서비스와 뷰에는 항상 이 결과를 넘긴다.
+   * 요약 완료 목록에는 볼트에 요약 노트가 있는 영상도 포함해, 다른 PC에서 요약한 영상을 다시 요약하지 않게 한다.
+   */
   getResolvedSettings(): PluginSettings {
-    return resolveSecrets(this.settings, this.app.secretStorage);
+    const settings = resolveSecrets(this.settings, this.app.secretStorage);
+    return {
+      ...settings,
+      summarizedVideoIds: [...new Set([...settings.summarizedVideoIds, ...findSummarizedVideoIds(this.app)])],
+    };
+  }
+
+  /**
+   * 동기화 서비스가 data.json을 바꾸면 Obsidian이 호출한다.
+   * 다른 PC의 설정과 요약 완료 기록을 받아들이되, 이 PC에서 방금 기록한 요약 완료는 잃지 않게 합친다.
+   */
+  async onExternalSettingsChange(): Promise<void> {
+    const localIds = this.settings.summarizedVideoIds;
+    await this.loadSettings();
+    const mergedIds = [...new Set([...this.settings.summarizedVideoIds, ...localIds])];
+    if (mergedIds.length === this.settings.summarizedVideoIds.length) {
+      this.refreshViews();
+      return;
+    }
+    this.settings = { ...this.settings, summarizedVideoIds: mergedIds };
+    await this.saveSettings();
   }
 
   async loadSettings(): Promise<void> {
@@ -183,7 +206,11 @@ export default class YouTubeSummarizerPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
-    // 열려 있는 사이드바의 UI 언어와 제공자·모델·구독 현황 표시를 새 설정에 맞춘다.
+    this.refreshViews();
+  }
+
+  /** 열려 있는 사이드바의 UI 언어와 제공자·모델·구독 현황 표시를 새 설정에 맞춘다 */
+  private refreshViews(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_YOUTUBE_SUMMARIZER)) {
       if (leaf.view instanceof SidebarView) leaf.view.onSettingsChanged();
     }

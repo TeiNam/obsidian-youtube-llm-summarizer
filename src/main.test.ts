@@ -29,7 +29,9 @@ function createMockApp() {
       create: vi.fn(),
       createFolder: vi.fn(),
       getAbstractFileByPath: vi.fn().mockReturnValue(null),
+      getMarkdownFiles: vi.fn().mockReturnValue([]),
     },
+    metadataCache: { getFileCache: vi.fn().mockReturnValue(null) },
     workspace: {
       getLeavesOfType: vi.fn().mockReturnValue([]),
       getRightLeaf: vi.fn().mockReturnValue(null),
@@ -120,6 +122,52 @@ describe("YouTubeSummarizerPlugin", () => {
       plugin.settings = { ...DEFAULT_SETTINGS, apiKey: "my-key" };
       await plugin.saveSettings();
       expect(saveDataSpy).toHaveBeenCalledWith(plugin.settings);
+    });
+  });
+
+  describe("여러 PC 사이의 요약 완료 동기화", () => {
+    it("볼트에 요약 노트가 있는 영상은 이 PC의 기록에 없어도 요약 완료로 본다", async () => {
+      vi.spyOn(plugin, "loadData").mockResolvedValue({ summarizedVideoIds: ["local-video"] });
+      await plugin.loadSettings();
+      const notes: Record<string, unknown> = {
+        "other-pc.md": { tags: ["youtube-summary"], url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+        // 요약 노트가 아닌 메모에 유튜브 주소가 있어도 요약한 것으로 치지 않는다.
+        "clipping.md": { tags: ["clip"], url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" },
+        "no-frontmatter.md": undefined,
+      };
+      plugin.app.vault.getMarkdownFiles = vi.fn().mockReturnValue(Object.keys(notes).map((path) => ({ path })));
+      plugin.app.metadataCache.getFileCache = vi.fn((file: { path: string }) => ({ frontmatter: notes[file.path] })) as never;
+
+      expect(plugin.getResolvedSettings().summarizedVideoIds).toEqual(["local-video", "dQw4w9WgXcQ"]);
+      // 노트에서 찾은 기록은 표시에만 쓰고 설정 파일에는 넣지 않는다.
+      expect(plugin.settings.summarizedVideoIds).toEqual(["local-video"]);
+    });
+
+    it("동기화로 설정 파일이 바뀌면 다시 읽고, 이 PC와 다른 PC의 요약 완료 기록을 합쳐 저장한다", async () => {
+      const loadData = vi.spyOn(plugin, "loadData").mockResolvedValue({ summarizedVideoIds: ["local-video"] });
+      const saveData = vi.spyOn(plugin, "saveData");
+      await plugin.loadSettings();
+
+      loadData.mockResolvedValue({ summarizedVideoIds: ["other-pc-video"], videosPerChannel: 3 });
+      await plugin.onExternalSettingsChange();
+
+      expect(plugin.settings.videosPerChannel).toBe(3);
+      expect(plugin.settings.summarizedVideoIds).toEqual(["other-pc-video", "local-video"]);
+      expect(vi.mocked(saveData).mock.calls.at(-1)![0]).toMatchObject({
+        summarizedVideoIds: ["other-pc-video", "local-video"],
+      });
+    });
+
+    it("다른 PC의 기록이 이미 이 PC의 기록을 포함하면 다시 저장하지 않는다 (PC끼리 저장을 주고받는 것 방지)", async () => {
+      const loadData = vi.spyOn(plugin, "loadData").mockResolvedValue({ summarizedVideoIds: ["a"] });
+      const saveData = vi.spyOn(plugin, "saveData");
+      await plugin.loadSettings();
+
+      loadData.mockResolvedValue({ summarizedVideoIds: ["a", "b"] });
+      await plugin.onExternalSettingsChange();
+
+      expect(plugin.settings.summarizedVideoIds).toEqual(["a", "b"]);
+      expect(saveData).not.toHaveBeenCalled();
     });
   });
 

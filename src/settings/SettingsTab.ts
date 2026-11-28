@@ -148,9 +148,8 @@ export class SettingsTab extends PluginSettingTab {
           ...(hasYoutubeKey ? this.subscriptionDefinitions(tr) : []),
         ],
       },
-      ...(hasYoutubeKey && settings.monitoredChannels.length > 0
-        ? [{ type: "group" as const, heading: tr.subscriptionChannelsLabel, items: this.channelDefinitions(tr) }]
-        : []),
+      // 채널끼리 구분되도록 채널마다 채널명을 제목으로 한 그룹으로 나눈다.
+      ...(hasYoutubeKey ? this.channelGroups(tr) : []),
       // 후원 배너. 원격 이미지를 불러오지 않도록 버튼을 CSS와 아이콘으로 그린다.
       {
         name: tr.sponsorLabel,
@@ -509,37 +508,41 @@ export class SettingsTab extends PluginSettingTab {
     ];
   }
 
-  /** 모니터링 채널마다 채널명 + 그룹 입력 + 삭제 버튼, 자동 요약 토글, 채널별 저장 폴더 */
-  private channelDefinitions(tr: ReturnType<typeof t>): SettingDefinition[] {
+  /** 모니터링 채널마다 한 그룹: 그룹 입력, 자동 요약 토글, 채널별 저장 폴더, 삭제 버튼 */
+  private channelGroups(tr: ReturnType<typeof t>): SettingDefinitionItem[] {
     const findChannel = (channelId: string): MonitoredChannel | undefined =>
       this.plugin.settings.monitoredChannels.find((ch) => ch.channelId === channelId);
 
-    return this.plugin.settings.monitoredChannels.flatMap((channel): SettingDefinition[] => [
+    return this.plugin.settings.monitoredChannels.map((channel): SettingDefinitionItem => ({
+      type: "group",
+      heading: channel.channelTitle,
+      items: this.channelDefinitions(tr, channel, findChannel),
+    }));
+  }
+
+  private channelDefinitions(
+    tr: ReturnType<typeof t>,
+    channel: MonitoredChannel,
+    findChannel: (channelId: string) => MonitoredChannel | undefined
+  ): SettingDefinition[] {
+    return [
       {
-        name: channel.channelTitle,
+        name: tr.channelGroupLabel,
         desc: tr.channelGroupDesc,
         render: (setting) => {
-          setting
-            .addText((text) => {
-              text
-                .setPlaceholder(tr.channelGroupLabel)
-                .setValue(channel.group ?? "")
-                .onChange(async (value: string) => {
-                  const target = findChannel(channel.channelId);
-                  if (!target) return;
-                  // 빈 문자열/공백이면 그룹 미설정으로 처리
-                  const trimmed = value.trim();
-                  target.group = trimmed.length > 0 ? trimmed : undefined;
-                  await this.plugin.saveSettings();
-                });
-            })
-            .addButton((button) => {
-              button
-                .setButtonText(tr.removeChannelButton)
-                .onClick(async () => {
-                  await this.removeChannel(channel.channelId);
-                });
-            });
+          setting.addText((text) => {
+            text
+              .setPlaceholder(tr.channelGroupLabel)
+              .setValue(channel.group ?? "")
+              .onChange(async (value: string) => {
+                const target = findChannel(channel.channelId);
+                if (!target) return;
+                // 빈 문자열/공백이면 그룹 미설정으로 처리
+                const trimmed = value.trim();
+                target.group = trimmed.length > 0 ? trimmed : undefined;
+                await this.plugin.saveSettings();
+              });
+          });
         },
       },
       {
@@ -579,7 +582,21 @@ export class SettingsTab extends PluginSettingTab {
           });
         },
       },
-    ]);
+      {
+        name: tr.removeChannelButton,
+        desc: channel.channelTitle,
+        render: (setting) => {
+          setting.addButton((button) => {
+            button
+              .setButtonText(tr.removeChannelButton)
+              .setDestructive()
+              .onClick(async () => {
+                await this.removeChannel(channel.channelId);
+              });
+          });
+        },
+      },
+    ];
   }
 
   /**
