@@ -98,6 +98,10 @@ export class Vault {
     return null;
   }
 
+  getMarkdownFiles(): TFile[] {
+    return [];
+  }
+
   getAllLoadedFiles(): TAbstractFile[] {
     return [];
   }

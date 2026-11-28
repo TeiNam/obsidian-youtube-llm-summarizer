@@ -106,6 +106,7 @@ vi.mock("obsidian", async (importOriginal) => {
       const button = {
         setButtonText: () => button,
         setCta: () => button,
+        setDestructive: () => button,
         setDisabled: () => button,
         onClick: (fn: () => Promise<void>) => {
           capturedButtonCallbacks.push(fn);
@@ -588,6 +589,21 @@ describe("SettingsTab", () => {
       settingsTab = createTab(app, mockPlugin);
     });
 
+    it("채널마다 채널명을 제목으로 한 그룹으로 나누어 표시한다", () => {
+      mockPlugin.settings.monitoredChannels.push({ channelId: "UC_channel_2", channelTitle: "테스트 채널 2", thumbnailUrl: "" });
+      const groups = settingsTab.getSettingDefinitions().filter(
+        (item) => "type" in item && item.type === "group"
+      ) as { heading?: string; items: { name: string }[] }[];
+      const channelGroups = groups.slice(-2);
+
+      expect(channelGroups.map((group) => group.heading)).toEqual(["테스트 채널 1", "테스트 채널 2"]);
+      for (const group of channelGroups) {
+        expect(group.items.map((item) => item.name)).toEqual([
+          tr.channelGroupLabel, tr.channelAutoSummaryLabel, tr.channelSaveFolderLabel, tr.removeChannelButton,
+        ]);
+      }
+    });
+
     it("모니터링 중인 채널에 삭제 버튼과 저장 폴더 입력 필드가 표시된다", () => {
       settingsTab.update();
       // 모델 불러오기 + 연결 테스트 + 채널 추가 + 삭제 버튼 = 4개
@@ -620,7 +636,7 @@ describe("SettingsTab", () => {
 
     it("채널 그룹 텍스트 입력 변경 시 group이 업데이트된다", async () => {
       settingsTab.update();
-      await textByName.get(mockPlugin.settings.monitoredChannels[0].channelTitle)!("주식");
+      await textByName.get(tr.channelGroupLabel)!("주식");
 
       const updatedChannel = mockPlugin.settings.monitoredChannels.find(
         (ch) => ch.channelId === "UC_channel_1"
@@ -632,7 +648,7 @@ describe("SettingsTab", () => {
     it("채널 그룹을 공백으로 비우면 group이 undefined가 된다", async () => {
       mockPlugin.settings.monitoredChannels[0].group = "주식";
       settingsTab.update();
-      await textByName.get(mockPlugin.settings.monitoredChannels[0].channelTitle)!("   ");
+      await textByName.get(tr.channelGroupLabel)!("   ");
 
       const updatedChannel = mockPlugin.settings.monitoredChannels.find(
         (ch) => ch.channelId === "UC_channel_1"
