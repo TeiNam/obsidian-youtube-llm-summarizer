@@ -13,6 +13,7 @@ import {
   ChannelVideos,
   VideoSummaryStatus,
   MonitoredChannel,
+  SummaryLanguage,
 } from "../models/types";
 import { t, Translations } from "../i18n";
 import { stageText } from "./stageText";
@@ -463,7 +464,7 @@ export class FeedView {
       const summarizerService = this.deps.summarizerServiceFactory(saveFolderPath);
       const file = await summarizerService.summarize(
         videoUrl,
-        settings.summaryLanguage,
+        resolveChannelSummaryLanguage(settings.monitoredChannels, video.channelId, settings.summaryLanguage),
         (stage) => {
           // 자막 추출 → 번역 → 요약 단계를 영상 항목에 그대로 보여준다.
           this.videoStageMap.set(video.videoId, stageText(this.tr, stage));
@@ -598,4 +599,13 @@ export function resolveChannelSaveFolderPath(
   const channel = monitoredChannels.find(ch => ch.channelId === channelId);
   const channelPath = channel?.saveFolderPath?.trim();
   return channelPath && channelPath.length > 0 ? channelPath : defaultFolderPath;
+}
+
+/** 채널에 요약 언어를 따로 정했으면 그 언어, 아니면 기본 요약 언어 */
+export function resolveChannelSummaryLanguage(
+  monitoredChannels: MonitoredChannel[],
+  channelId: string,
+  defaultLanguage: SummaryLanguage
+): SummaryLanguage {
+  return monitoredChannels.find((ch) => ch.channelId === channelId)?.summaryLanguage ?? defaultLanguage;
 }

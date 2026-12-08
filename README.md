@@ -76,7 +76,7 @@ Add a YouTube Data API key and channels in settings to see each channel's latest
 
 ### Auto summarize
 
-Each channel has its own section in settings, headed by the channel name. Turn on **Auto summarize** there to have its new videos summarized into notes without clicking anything.
+Each channel has its own section in settings, headed by the channel name, with its group, save folder, and summary language. Turn on **Auto summarize** there to have its new videos summarized into notes without clicking anything.
 
 - **Which videos**: regular videos (no Shorts) uploaded after you turned the toggle on, and not summarized yet. Videos that were already up when you turned it on are left alone.
 - **When**: once at least one day has passed since upload. The wait gives YouTube time to generate automatic captions.
@@ -187,6 +187,7 @@ Caption collection depends on YouTube's public player response, so it can be aff
 | YouTube Data API key | For adding channels and the latest-video feed. Not needed to summarize a URL directly |
 | Save folder / Subscription save folder | Where regular and feed summaries are saved |
 | Channel save folder / Group | Per-channel save location and feed group |
+| Channel summary language | Default follows the summary language. Summarizes this channel's videos, from the feed or by auto summarize, in the language you pick |
 | Videos per channel | The latest 1–10 videos, not counting Shorts |
 | Auto summarize (per channel) | Off by default. Summarizes the channel's new videos one day after upload; checked once a day |
 | Run auto summarize on this device | On by default. Saved on each device and not synced. If several devices share the vault, keep it on for only one |

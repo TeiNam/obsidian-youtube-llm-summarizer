@@ -401,9 +401,8 @@ describe("FeedView", () => {
         },
       ];
 
-      const mockFactory = vi.fn(() => ({
-        summarize: vi.fn().mockResolvedValue({ path: "test.md" }),
-      })) as any;
+      const summarize = vi.fn().mockResolvedValue({ path: "test.md" });
+      const mockFactory = vi.fn(() => ({ summarize })) as any;
 
       deps = createMockDeps({
         subscriptionManager: {
@@ -420,6 +419,7 @@ describe("FeedView", () => {
               channelTitle: "커스텀 폴더 채널",
               thumbnailUrl: "",
               saveFolderPath: channelSaveFolderPath,
+              summaryLanguage: "ja",
             },
           ],
         }),
@@ -439,6 +439,8 @@ describe("FeedView", () => {
 
       // summarizerServiceFactory에 채널별 폴더 경로가 전달되었는지 확인
       expect(mockFactory).toHaveBeenCalledWith(channelSaveFolderPath);
+      // 채널별 요약 언어로 요약한다.
+      expect(summarize.mock.calls[0][1]).toBe("ja");
     });
 
     it("채널에 saveFolderPath가 설정되지 않으면 subscriptionSaveFolderPath(공통 폴더)로 summarizerServiceFactory가 호출된다", async () => {

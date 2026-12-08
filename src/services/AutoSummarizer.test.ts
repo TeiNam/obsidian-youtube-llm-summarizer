@@ -106,6 +106,18 @@ describe("AutoSummarizer", () => {
     expect(deps.markChecked).toHaveBeenCalledWith(new Date(NOW).toISOString(), 1);
   });
 
+  it("채널에 요약 언어를 따로 정했으면 그 언어로 요약한다", async () => {
+    const summarize = vi.fn().mockResolvedValue({});
+    const { auto } = setup(summarize, {
+      ...SETTINGS,
+      monitoredChannels: [{ ...channel("UC1", ENABLED_AT), summaryLanguage: "ja" }],
+    });
+    await auto.run();
+    expect(summarize).toHaveBeenCalledWith(
+      "https://www.youtube.com/watch?v=ready", "ja", expect.any(Function), undefined, hoursAgo(48)
+    );
+  });
+
   it("채널 점검은 하루에 한 번만 한다", async () => {
     const { deps, auto, nextDay } = setup(vi.fn().mockResolvedValue({}));
     await auto.run();

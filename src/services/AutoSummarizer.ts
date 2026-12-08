@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { ChannelVideos, PluginSettings, SummaryStage, VideoItem } from "../models/types";
-import { resolveChannelSaveFolderPath } from "../views/FeedView";
+import { resolveChannelSaveFolderPath, resolveChannelSummaryLanguage } from "../views/FeedView";
 import { getAiConfigurationError } from "./AiModelClient";
 import { InputTooLongError } from "./SummaryEngine";
 import type { SummarizerService } from "./SummarizerService";
@@ -115,7 +115,7 @@ export class AutoSummarizer {
       );
       await this.deps.createService(folder).summarize(
         `https://www.youtube.com/watch?v=${video.videoId}`,
-        settings.summaryLanguage,
+        resolveChannelSummaryLanguage(settings.monitoredChannels, video.channelId, settings.summaryLanguage),
         (stage) => {
           if (MODEL_STAGES.includes(stage)) hasCalledModel = true;
         },

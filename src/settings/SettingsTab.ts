@@ -524,7 +524,7 @@ export class SettingsTab extends PluginSettingTab {
     ];
   }
 
-  /** 모니터링 채널마다 한 그룹: 그룹 입력, 자동 요약 토글, 채널별 저장 폴더, 삭제 버튼 */
+  /** 모니터링 채널마다 한 그룹: 그룹 입력, 자동 요약 토글, 채널별 저장 폴더, 채널별 요약 언어, 삭제 버튼 */
   private channelGroups(tr: ReturnType<typeof t>): SettingDefinitionItem[] {
     const findChannel = (channelId: string): MonitoredChannel | undefined =>
       this.plugin.settings.monitoredChannels.find((ch) => ch.channelId === channelId);
@@ -595,6 +595,28 @@ export class SettingsTab extends PluginSettingTab {
               .onChange(saveFolder);
             // 볼트 폴더 자동완성 연결
             new FolderSuggest(this.app, text.inputEl, saveFolder);
+          });
+        },
+      },
+      {
+        name: tr.channelSummaryLanguageLabel,
+        desc: tr.channelSummaryLanguageDesc,
+        render: (setting) => {
+          setting.addDropdown((dropdown) => {
+            // 빈 값은 기본 요약 언어를 따른다는 뜻이다.
+            dropdown.addOption("", tr.channelSummaryLanguageDefault);
+            for (const { code, label } of SUMMARY_LANGUAGES) dropdown.addOption(code, label);
+            dropdown
+              .setValue(channel.summaryLanguage ?? "")
+              .onChange(async (value) => {
+                const summaryLanguage = value ? (value as SummaryLanguage) : undefined;
+                this.plugin.settings = {
+                  ...this.plugin.settings,
+                  monitoredChannels: this.plugin.settings.monitoredChannels.map((item) =>
+                    item.channelId === channel.channelId ? { ...item, summaryLanguage } : item),
+                };
+                await this.plugin.saveSettings();
+              });
           });
         },
       },
