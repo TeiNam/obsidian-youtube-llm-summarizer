@@ -4,8 +4,9 @@
 // ============================================================
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { getLanguage } from "obsidian";
+import { debounce, getLanguage } from "obsidian";
 import YouTubeSummarizerPlugin from "./main";
+import { AutoSummarizer } from "./services/AutoSummarizer";
 import { DEFAULT_SETTINGS } from "./models/types";
 import { VIEW_TYPE_YOUTUBE_SUMMARIZER } from "./views/SidebarView";
 
@@ -24,14 +25,23 @@ function createSecretStorage() {
 
 // App 모킹 헬퍼
 function createMockApp() {
+  const localStorage = new Map<string, unknown>();
   return {
+    // 기기별(동기화되지 않는) 저장소
+    loadLocalStorage: vi.fn((key: string) => localStorage.get(key) ?? null),
+    saveLocalStorage: vi.fn((key: string, value: unknown) => { localStorage.set(key, value); }),
     vault: {
       create: vi.fn(),
       createFolder: vi.fn(),
       getAbstractFileByPath: vi.fn().mockReturnValue(null),
       getMarkdownFiles: vi.fn().mockReturnValue([]),
     },
-    metadataCache: { getFileCache: vi.fn().mockReturnValue(null) },
+    metadataCache: {
+      getFileCache: vi.fn().mockReturnValue(null),
+      // 이벤트 참조로 이름과 핸들러를 돌려줘 테스트에서 이벤트를 흉내 낼 수 있게 한다.
+      on: vi.fn((name: string, callback: (...args: unknown[]) => void) => ({ name, callback })),
+      offref: vi.fn(),
+    },
     workspace: {
       getLeavesOfType: vi.fn().mockReturnValue([]),
       getRightLeaf: vi.fn().mockReturnValue(null),
@@ -43,15 +53,38 @@ function createMockApp() {
   } as any;
 }
 
+const SUMMARY_NOTE = { tags: ["youtube-summary"], url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" };
+
 describe("YouTubeSummarizerPlugin", () => {
   let plugin: YouTubeSummarizerPlugin;
+
+  /** onload가 메타데이터 캐시에 등록한 이벤트 핸들러 */
+  const metadataHandler = (name: string) =>
+    vi.mocked(plugin.app.metadataCache.on).mock.calls.find(([event]) => event === name)![1] as (...args: unknown[]) => void;
+  /** onload가 등록한 레이아웃 준비 콜백을 실행한다 */
+  const layoutReady = (): void => {
+    vi.mocked(plugin.app.workspace.onLayoutReady).mock.calls[0][0]();
+  };
+  /** 볼트의 노트와 프론트매터를 정한다 */
+  const setNotes = (notes: Record<string, unknown>) => {
+    const files = Object.keys(notes).map((path) => ({ path }));
+    plugin.app.vault.getMarkdownFiles = vi.fn().mockReturnValue(files);
+    plugin.app.metadataCache.getFileCache = vi.fn((file: { path: string }) => ({ frontmatter: notes[file.path] })) as never;
+    return files;
+  };
 
   beforeEach(() => {
     // @ts-expect-error - 테스트 환경에서 인자 없이 생성
     plugin = new YouTubeSummarizerPlugin();
     plugin.app = createMockApp();
     // 노드 환경에는 window가 없다. 자동 요약 점검 타이머 등록만 확인한다.
-    vi.stubGlobal("window", { setInterval: vi.fn().mockReturnValue(7) });
+    vi.stubGlobal("window", {
+      setInterval: vi.fn().mockReturnValue(7),
+      setTimeout: vi.fn().mockReturnValue(8),
+      clearTimeout: vi.fn(),
+    });
+    // 자동 목의 debounce는 undefined를 돌려주므로, 기다리지 않고 바로 부르게 한다.
+    vi.mocked(debounce).mockImplementation(((callback: () => void) => callback) as never);
     // 자동 목은 undefined를 돌려주므로, 앱 언어를 navigator.language로 흉내 낸다.
     vi.mocked(getLanguage).mockImplementation(() => globalThis.navigator?.language ?? "en");
   });
@@ -126,21 +159,55 @@ describe("YouTubeSummarizerPlugin", () => {
   });
 
   describe("여러 PC 사이의 요약 완료 동기화", () => {
-    it("볼트에 요약 노트가 있는 영상은 이 PC의 기록에 없어도 요약 완료로 본다", async () => {
+    it("볼트에 요약 노트가 있는 영상은 이 PC의 기록에 없어도 요약 완료로 보고, 그 노트를 찾는다", async () => {
       vi.spyOn(plugin, "loadData").mockResolvedValue({ summarizedVideoIds: ["local-video"] });
-      await plugin.loadSettings();
-      const notes: Record<string, unknown> = {
-        "other-pc.md": { tags: ["youtube-summary"], url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+      const [otherPcNote] = setNotes({
+        "other-pc.md": SUMMARY_NOTE,
         // 요약 노트가 아닌 메모에 유튜브 주소가 있어도 요약한 것으로 치지 않는다.
         "clipping.md": { tags: ["clip"], url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" },
         "no-frontmatter.md": undefined,
-      };
-      plugin.app.vault.getMarkdownFiles = vi.fn().mockReturnValue(Object.keys(notes).map((path) => ({ path })));
-      plugin.app.metadataCache.getFileCache = vi.fn((file: { path: string }) => ({ frontmatter: notes[file.path] })) as never;
+      });
+      await plugin.onload();
+      layoutReady();
 
-      expect(plugin.getResolvedSettings().summarizedVideoIds).toEqual(["local-video", "dQw4w9WgXcQ"]);
+      expect(plugin.isVideoSummarized("local-video")).toBe(true);
+      expect(plugin.isVideoSummarized("dQw4w9WgXcQ")).toBe(true);
+      expect(plugin.getSummaryNote("dQw4w9WgXcQ")).toBe(otherPcNote);
+      expect(plugin.isVideoSummarized("aaaaaaaaaaa")).toBe(false);
       // 노트에서 찾은 기록은 표시에만 쓰고 설정 파일에는 넣지 않는다.
       expect(plugin.settings.summarizedVideoIds).toEqual(["local-video"]);
+    });
+
+    it("요약 노트가 동기화되어 들어오거나 지워지면 색인을 고치고, 열린 화면을 다시 그린다", async () => {
+      vi.spyOn(plugin, "loadData").mockResolvedValue(null);
+      await plugin.onload();
+      layoutReady();
+      const refreshViews = vi.spyOn(plugin as unknown as { refreshViews(): void }, "refreshViews");
+      const note = { path: "synced.md" };
+
+      metadataHandler("changed")(note, "", { frontmatter: SUMMARY_NOTE });
+      expect(plugin.isVideoSummarized("dQw4w9WgXcQ")).toBe(true);
+      expect(refreshViews).toHaveBeenCalledOnce();
+      // 요약 노트가 아닌 노트를 고칠 때는 다시 그리지 않는다.
+      metadataHandler("changed")({ path: "memo.md" }, "", { frontmatter: {} });
+      expect(refreshViews).toHaveBeenCalledOnce();
+
+      metadataHandler("deleted")(note, null);
+      expect(plugin.isVideoSummarized("dQw4w9WgXcQ")).toBe(false);
+      expect(refreshViews).toHaveBeenCalledTimes(2);
+    });
+
+    it("시작 직후 메타데이터 캐시가 처음 다 채워지면 볼트를 한 번 더 훑는다", async () => {
+      vi.spyOn(plugin, "loadData").mockResolvedValue(null);
+      await plugin.onload();
+      layoutReady();
+      expect(plugin.isVideoSummarized("dQw4w9WgXcQ")).toBe(false);
+
+      setNotes({ "indexed-late.md": SUMMARY_NOTE });
+      metadataHandler("resolved")();
+      expect(plugin.isVideoSummarized("dQw4w9WgXcQ")).toBe(true);
+      // 이후의 resolved(파일이 바뀔 때마다 온다)에는 볼트를 다시 훑지 않는다.
+      expect(plugin.app.metadataCache.offref).toHaveBeenCalledWith(expect.objectContaining({ name: "resolved" }));
     });
 
     it("동기화로 설정 파일이 바뀌면 다시 읽고, 이 PC와 다른 PC의 요약 완료 기록을 합쳐 저장한다", async () => {
@@ -187,10 +254,13 @@ describe("YouTubeSummarizerPlugin", () => {
       expect(command.id).toBe("open-sidebar");
       expect(command.hotkeys).toBeUndefined();
 
-      // 자동 요약: 레이아웃 준비 후와 1시간마다, 하루 한 번의 점검 때가 됐는지 확인한다.
+      // 자동 요약: 다른 기기의 노트가 동기화될 시간을 두고 시작 5분 뒤, 이후 1시간마다 하루 한 번의 점검 때가 됐는지 확인한다.
       expect(plugin.app.workspace.onLayoutReady).toHaveBeenCalledOnce();
       expect(window.setInterval).toHaveBeenCalledWith(expect.any(Function), 60 * 60 * 1000);
       expect(plugin.registerInterval).toHaveBeenCalledWith(7);
+      expect(window.setTimeout).not.toHaveBeenCalled();
+      layoutReady();
+      expect(window.setTimeout).toHaveBeenCalledWith(expect.any(Function), 5 * 60 * 1000);
 
       expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
       expect(registerViewSpy).toHaveBeenCalledWith(
@@ -203,6 +273,26 @@ describe("YouTubeSummarizerPlugin", () => {
         expect.any(Function)
       );
       expect(addSettingTabSpy).toHaveBeenCalled();
+    });
+  });
+
+  describe("이 기기에서 자동 요약 실행", () => {
+    it("정한 적이 없으면 켜져 있고, 끄면 동기화되지 않는 기기별 저장소에 기록해 점검하지 않는다", async () => {
+      const run = vi.spyOn(AutoSummarizer.prototype, "run").mockResolvedValue();
+      vi.spyOn(plugin, "loadData").mockResolvedValue(null);
+      await plugin.onload();
+      const check = vi.mocked(window.setInterval).mock.calls[0][0] as () => void;
+
+      expect(plugin.isAutoSummaryEnabledOnDevice()).toBe(true);
+      check();
+      expect(run).toHaveBeenCalledOnce();
+
+      plugin.setAutoSummaryEnabledOnDevice(false);
+      expect(plugin.app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), "off");
+      expect(plugin.isAutoSummaryEnabledOnDevice()).toBe(false);
+      check();
+      expect(run).toHaveBeenCalledOnce();
+      run.mockRestore();
     });
   });
 

@@ -6,7 +6,7 @@
 // ============================================================
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { App } from "obsidian";
+import { App, TFile, WorkspaceLeaf } from "obsidian";
 import { FeedView, groupChannelsByGroupName } from "./FeedView";
 import type { FeedViewDependencies } from "./FeedView";
 import type { MonitoredChannel } from "../models/types";
@@ -637,6 +637,58 @@ describe("FeedView", () => {
       const statusEl = containerEl.querySelector(".youtube-feed-status");
       expect(statusEl).not.toBeNull();
       expect(statusEl!.textContent).toBe(tr.feedSummarized);
+    });
+
+    /** 채널 하나에 영상 하나인 피드. 요약 노트는 summaryNote.current로 바꾼다 */
+    async function setupWithSummaryNote() {
+      const summaryNote: { current?: TFile } = {};
+      const summarizerServiceFactory = vi.fn();
+      deps = createMockDeps({
+        subscriptionManager: {
+          fetchNewVideos: vi.fn().mockResolvedValue(mockChannelVideos),
+          getUploadsPlaylistId: vi.fn(),
+        } as any,
+        summarizerServiceFactory: summarizerServiceFactory as any,
+        getSettings: () => ({
+          ...DEFAULT_SETTINGS,
+          monitoredChannels: [
+            { channelId: "UC_test_1", channelTitle: "테스트 채널 1", thumbnailUrl: "" },
+          ],
+        }),
+        findSummaryNote: (videoId) => (videoId === "video_1" ? summaryNote.current : undefined),
+      });
+      feedView = new FeedView(containerEl, deps);
+      feedView.render();
+      await feedView.loadFeed();
+      return { summaryNote, summarizerServiceFactory };
+    }
+
+    it("열어 둔 피드도 다른 기기나 자동 요약이 만든 요약 노트가 생기면 완료로 바뀌고, 완료 표시로 그 노트를 연다", async () => {
+      const { summaryNote } = await setupWithSummaryNote();
+      expect(containerEl.querySelector(".youtube-feed-summarize-btn")).not.toBeNull();
+
+      summaryNote.current = new TFile();
+      feedView.refreshStatuses();
+      expect(containerEl.querySelector(".youtube-feed-summarize-btn")).toBeNull();
+      const link = containerEl.querySelector<HTMLAnchorElement>(".youtube-feed-status.completed a");
+      expect(link!.textContent).toBe(tr.feedSummarized);
+
+      const openFile = vi.spyOn(WorkspaceLeaf.prototype, "openFile");
+      link!.click();
+      expect(openFile).toHaveBeenCalledWith(summaryNote.current);
+      openFile.mockRestore();
+    });
+
+    it("화면이 갱신되기 전에 남아 있던 요약 버튼을 눌러도 이미 요약된 영상이면 노트를 또 만들지 않는다", async () => {
+      const { summaryNote, summarizerServiceFactory } = await setupWithSummaryNote();
+      const button = containerEl.querySelector<HTMLButtonElement>(".youtube-feed-summarize-btn")!;
+
+      summaryNote.current = new TFile();
+      button.click();
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(summarizerServiceFactory).not.toHaveBeenCalled();
+      expect(containerEl.querySelector(".youtube-feed-status.completed")).not.toBeNull();
     });
 
     it("요약 완료 시 markSummarized 콜백이 호출된다", async () => {

@@ -35,6 +35,11 @@ export class SecretStorage {
 }
 export function addIcon(_iconId: string, _svgContent: string): void {}
 
+/** 테스트에서는 기다리지 않고 바로 호출한다 */
+export function debounce<T extends unknown[]>(cb: (...args: T) => unknown): ((...args: T) => void) & { cancel(): void; run(): void } {
+  return Object.assign((...args: T) => { cb(...args); }, { cancel: () => {}, run: () => {} });
+}
+
 export function setIcon(el: HTMLElement, iconId: string): void {
   el.setAttribute?.("data-icon", iconId);
 }
@@ -114,10 +119,31 @@ export class Vault {
 /**
  * App 모킹 - 옵시디언 앱 객체
  */
+/**
+ * MetadataCache 모킹 - 노트 프론트매터 캐시와 변경 이벤트
+ */
+export class MetadataCache {
+  getFileCache(_file: TFile): unknown {
+    return null;
+  }
+  on(_name: string, _callback: (...args: any[]) => unknown): object {
+    return {};
+  }
+  offref(_ref: object): void {}
+}
+
 export class App {
   vault: Vault;
   workspace: Workspace;
   secretStorage: SecretStorage;
+  metadataCache = new MetadataCache();
+  private localStorage = new Map<string, unknown>();
+  loadLocalStorage(key: string): unknown {
+    return this.localStorage.get(key) ?? null;
+  }
+  saveLocalStorage(key: string, data: unknown): void {
+    this.localStorage.set(key, data);
+  }
 
   constructor() {
     this.vault = new Vault();
@@ -279,6 +305,8 @@ export class Plugin {
   addSettingTab(_tab: any): void {
     this._settingTabs.push(_tab);
   }
+  registerEvent(_ref: object): void {}
+  register(_cb: () => unknown): void {}
   registerInterval(id: number): number {
     clearInterval(id);
     return id;

@@ -5,7 +5,7 @@
 // 매 요약마다 최신 설정으로 로컬 자막·모델 서비스를 생성
 // ============================================================
 
-import { Notice, Plugin, WorkspaceLeaf, addIcon } from "obsidian";
+import { Notice, Plugin, TFile, WorkspaceLeaf, addIcon, debounce } from "obsidian";
 import { detectLanguage, t } from "./i18n";
 import { PluginSettings, DEFAULT_SETTINGS, SubscriptionChannel } from "./models/types";
 import {
@@ -13,23 +13,31 @@ import {
   VIEW_TYPE_YOUTUBE_SUMMARIZER,
 } from "./views/SidebarView";
 import { SettingsTab } from "./settings/SettingsTab";
-import { findSummarizedVideoIds, NoteCreator } from "./services/NoteCreator";
+import { NoteCreator } from "./services/NoteCreator";
+import { SummaryNoteIndex } from "./services/SummaryNoteIndex";
 import { SummarizerService } from "./services/SummarizerService";
 import { AiModelClient } from "./services/AiModelClient";
 import { requestHttp } from "./services/http";
 import { migratePlaintextSecrets, resolveSecrets } from "./services/secrets";
 import { YouTubeDataApiClient } from "./services/YouTubeDataApiClient";
 import { SubscriptionManager } from "./services/SubscriptionManager";
-import { AutoSummarizer, AUTO_SUMMARY_TIMER_MS } from "./services/AutoSummarizer";
+import { AutoSummarizer, AUTO_SUMMARY_STARTUP_DELAY_MS, AUTO_SUMMARY_TIMER_MS } from "./services/AutoSummarizer";
+
+/** 이 기기에서 자동 요약을 실행할지 저장하는 기기별(동기화되지 않는) 저장소 키 */
+const AUTO_SUMMARY_DEVICE_KEY = "youtube-llm-summarizer-auto-summary-device";
+/** 동기화로 요약 노트가 한꺼번에 들어와도 화면은 한 번만 다시 그린다 */
+const VIEW_REFRESH_DEBOUNCE_MS = 500;
 
 /**
  * 유튜브 요약 플러그인 메인 클래스
  */
 export default class YouTubeSummarizerPlugin extends Plugin {
   declare settings: PluginSettings;
+  private summaryNotes?: SummaryNoteIndex;
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    const summaryNotes = this.watchSummaryNotes();
 
     // 유튜브 커스텀 아이콘 등록 (뷰 탭 아이콘용)
     addIcon("youtube-play", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg>');
@@ -60,6 +68,7 @@ export default class YouTubeSummarizerPlugin extends Plugin {
           subscriptionManager,
           app: this.app,
           markSummarized: (videoId: string) => this.markVideoSummarized(videoId),
+          findSummaryNote: (videoId: string) => this.getSummaryNote(videoId),
         });
         return view;
       }
@@ -97,6 +106,7 @@ export default class YouTubeSummarizerPlugin extends Plugin {
       },
       createService: (saveFolderPath) => this.createSummarizerService(saveFolderPath),
       markSummarized: (videoId) => this.markVideoSummarized(videoId),
+      isSummarized: (videoId) => this.isVideoSummarized(videoId),
       markChecked: async (checkedAt) => {
         this.settings = { ...this.settings, autoSummaryCheckedAt: checkedAt };
         await this.saveData(this.settings);
@@ -106,12 +116,63 @@ export default class YouTubeSummarizerPlugin extends Plugin {
       },
     });
     const runAutoSummary = (): void => {
+      if (!this.isAutoSummaryEnabledOnDevice()) return;
       autoSummarizer.run().catch((error: unknown) => {
         console.error("YouTube LLM Summarizer: auto summary failed", error);
       });
     };
-    this.app.workspace.onLayoutReady(runAutoSummary);
+    this.app.workspace.onLayoutReady(() => {
+      summaryNotes.rebuild();
+      this.refreshViews();
+      // 켜자마자 점검하면 다른 기기에서 만든 노트가 아직 동기화되지 않아 같은 영상을 또 요약할 수 있다.
+      const timer = window.setTimeout(runAutoSummary, AUTO_SUMMARY_STARTUP_DELAY_MS);
+      this.register(() => window.clearTimeout(timer));
+    });
     this.registerInterval(window.setInterval(runAutoSummary, AUTO_SUMMARY_TIMER_MS));
+  }
+
+  /**
+   * 요약 노트 색인을 만들고 노트가 바뀔 때마다 갱신한다. 요약 노트가 생기거나 지워지면 열린 화면을 다시 그린다.
+   * 레이아웃 준비 때와, 시작 후 메타데이터 캐시가 처음 다 채워졌을 때(resolved) 볼트를 한 번씩 훑는다.
+   */
+  private watchSummaryNotes(): SummaryNoteIndex {
+    const summaryNotes = new SummaryNoteIndex(this.app);
+    this.summaryNotes = summaryNotes;
+    const refreshViewsSoon = debounce(() => this.refreshViews(), VIEW_REFRESH_DEBOUNCE_MS, true);
+    const { metadataCache } = this.app;
+    this.registerEvent(metadataCache.on("changed", (file, _data, cache) => {
+      if (summaryNotes.update(file, cache)) refreshViewsSoon();
+    }));
+    this.registerEvent(metadataCache.on("deleted", (file) => {
+      if (summaryNotes.remove(file)) refreshViewsSoon();
+    }));
+    const firstResolved = metadataCache.on("resolved", () => {
+      metadataCache.offref(firstResolved);
+      summaryNotes.rebuild();
+      refreshViewsSoon();
+    });
+    this.registerEvent(firstResolved);
+    return summaryNotes;
+  }
+
+  /** 이 기기의 요약 기록이나 볼트의 요약 노트(다른 기기에서 만든 것 포함)가 있으면 요약한 영상이다 */
+  isVideoSummarized(videoId: string): boolean {
+    return this.settings.summarizedVideoIds.includes(videoId) || Boolean(this.summaryNotes?.has(videoId));
+  }
+
+  /** 볼트에 있는 그 영상의 요약 노트 */
+  getSummaryNote(videoId: string): TFile | undefined {
+    return this.summaryNotes?.get(videoId);
+  }
+
+  /** 이 기기에서 자동 요약을 실행할지. 동기화되지 않는 기기별 저장소에 두며, 정한 적이 없으면 켜짐 */
+  isAutoSummaryEnabledOnDevice(): boolean {
+    return this.app.loadLocalStorage(AUTO_SUMMARY_DEVICE_KEY) !== "off";
+  }
+
+  setAutoSummaryEnabledOnDevice(isEnabled: boolean): void {
+    this.app.saveLocalStorage(AUTO_SUMMARY_DEVICE_KEY, isEnabled ? "on" : "off");
+    this.refreshViews();
   }
 
   /**
@@ -158,16 +219,9 @@ export default class YouTubeSummarizerPlugin extends Plugin {
     await this.saveSettings();
   }
 
-  /**
-   * API 키 값을 비밀 저장소에서 채운 설정. 서비스와 뷰에는 항상 이 결과를 넘긴다.
-   * 요약 완료 목록에는 볼트에 요약 노트가 있는 영상도 포함해, 다른 PC에서 요약한 영상을 다시 요약하지 않게 한다.
-   */
+  /** API 키 값을 비밀 저장소에서 채운 설정. 서비스와 뷰에는 항상 이 결과를 넘긴다 */
   getResolvedSettings(): PluginSettings {
-    const settings = resolveSecrets(this.settings, this.app.secretStorage);
-    return {
-      ...settings,
-      summarizedVideoIds: [...new Set([...settings.summarizedVideoIds, ...findSummarizedVideoIds(this.app)])],
-    };
+    return resolveSecrets(this.settings, this.app.secretStorage);
   }
 
   /**

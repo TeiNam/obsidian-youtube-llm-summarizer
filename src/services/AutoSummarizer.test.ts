@@ -34,7 +34,7 @@ describe("selectAutoSummaryVideos", () => {
         video("bad-date", "날짜 아님"),
       ]),
       feed("UC2", [video("toggle-off", hoursAgo(48), "UC2")]),
-    ], SETTINGS, NOW);
+    ], SETTINGS, NOW, (videoId) => videoId === "done");
     expect(picked.map((item) => item.videoId)).toEqual(["ready", "exactly-one-day"]);
   });
 });
@@ -42,7 +42,8 @@ describe("selectAutoSummaryVideos", () => {
 describe("AutoSummarizer", () => {
   type Summarize = AutoSummarizerDependencies["createService"] extends (path: string) => { summarize: infer Fn } ? Fn : never;
 
-  function setup(summarize: unknown, settings: PluginSettings = SETTINGS) {
+  /** syncedNotes: 다른 기기에서 만들어 동기화된 요약 노트의 영상 ID (이 기기의 기록에는 없다) */
+  function setup(summarize: unknown, settings: PluginSettings = SETTINGS, syncedNotes: string[] = []) {
     let current = settings;
     const deps = {
       getSettings: () => current,
@@ -51,6 +52,7 @@ describe("AutoSummarizer", () => {
       markSummarized: vi.fn(async (videoId: string) => {
         current = { ...current, summarizedVideoIds: [...current.summarizedVideoIds, videoId] };
       }),
+      isSummarized: (videoId: string) => current.summarizedVideoIds.includes(videoId) || syncedNotes.includes(videoId),
       markChecked: vi.fn(async (checkedAt: string) => {
         current = { ...current, autoSummaryCheckedAt: checkedAt };
       }),
@@ -115,6 +117,14 @@ describe("AutoSummarizer", () => {
     await auto.run();
     expect(summarize).toHaveBeenCalledOnce();
     expect(deps.notify).toHaveBeenCalledExactlyOnceWith(t("ko").noticeAutoSummaryFailed("제목 ready", "응답 잘림"));
+  });
+
+  it("다른 기기에서 만든 요약 노트가 있는 영상은 다시 요약하지 않는다", async () => {
+    const summarize = vi.fn().mockResolvedValue({});
+    const { deps, auto } = setup(summarize, SETTINGS, ["ready"]);
+    await auto.run();
+    expect(summarize).not.toHaveBeenCalled();
+    expect(deps.markChecked).toHaveBeenCalledOnce();
   });
 
   it("자동 요약을 켠 채널이 없거나 요약할 수 없는 설정이면 아무 요청도 하지 않는다", async () => {

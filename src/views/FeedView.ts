@@ -32,6 +32,8 @@ export interface FeedViewDependencies {
   app: App;
   /** 영상 요약 완료를 영구 저장하는 콜백 (summarizedVideoIds에 추가) */
   markSummarized?: (videoId: string) => Promise<void>;
+  /** 볼트에 있는 그 영상의 요약 노트 (다른 기기나 자동 요약이 만든 노트 포함) */
+  findSummaryNote?: (videoId: string) => TFile | undefined;
 }
 
 /** 채널당 처음에 보여줄 영상 개수 (나머지는 "더 보기"로 펼침) */
@@ -52,7 +54,7 @@ export class FeedView {
   private videoErrorMap: Map<string, string> = new Map();
   /** 요약 진행 단계 문구 (재렌더링 후에도 유지) */
   private videoStageMap: Map<string, string> = new Map();
-  /** 이번 세션에 만든 노트 (완료 표시에서 바로 열기 위함) */
+  /** 이번 세션에 만든 노트 (색인에 들어가기 전에도 완료 표시에서 바로 열기 위함) */
   private videoFileMap: Map<string, TFile> = new Map();
   /** 영상별 원본 정보 맵 (videoId → VideoItem) - 상태 재렌더/재시도 시 사용 */
   private videoItemMap: Map<string, VideoItem> = new Map();
@@ -68,13 +70,28 @@ export class FeedView {
 
   /**
    * 영상의 표시 상태를 결정
-   * 메모리 상태 맵이 우선하고, 없으면 영구 저장된 요약 완료 목록을 확인
+   * 요약 중이면 그대로, 요약 기록이나 요약 노트가 있으면 완료, 아니면 이 화면에서의 상태
    */
   private resolveStatus(videoId: string): VideoSummaryStatus {
     const inMemory = this.videoStatusMap.get(videoId);
-    if (inMemory) return inMemory;
+    if (inMemory === "summarizing") return inMemory;
+    // 자동 요약이나 다른 기기에서 끝난 영상은 이 화면에서 실패했던 것이어도 완료로 보인다.
+    if (this.isSummarized(videoId)) return "completed";
+    return inMemory ?? "idle";
+  }
+
+  private isSummarized(videoId: string): boolean {
     const summarizedIds = this.deps.getSettings().summarizedVideoIds ?? [];
-    return summarizedIds.includes(videoId) ? "completed" : "idle";
+    return summarizedIds.includes(videoId) || Boolean(this.deps.findSummaryNote?.(videoId));
+  }
+
+  /** 자동 요약·다른 기기에서 요약이 끝나면 피드를 새로 고치지 않아도 완료로 바뀌도록 상태 표시만 다시 그린다 */
+  refreshStatuses(): void {
+    if (!this.contentEl) return;
+    for (const [videoId, video] of this.videoItemMap) {
+      const itemEl = this.contentEl.querySelector<HTMLElement>(`[data-video-id="${videoId}"]`);
+      if (itemEl) this.renderVideoActions(itemEl, video, this.resolveStatus(videoId));
+    }
   }
 
   /**
@@ -356,7 +373,10 @@ export class FeedView {
     } else if (status === "completed") {
       // 요약 완료 상태 (영구 표시)
       target.appendChild(
-        this.createStatusEl("completed", this.tr.feedSummarized, "check", this.videoFileMap.get(video.videoId))
+        this.createStatusEl(
+          "completed", this.tr.feedSummarized, "check",
+          this.videoFileMap.get(video.videoId) ?? this.deps.findSummaryNote?.(video.videoId)
+        )
       );
     } else if (status === "error") {
       // 요약 실패 상태 - 재시도 가능하도록 요약 버튼 다시 활성화
@@ -418,6 +438,11 @@ export class FeedView {
    */
   async summarizeVideo(video: VideoItem): Promise<void> {
     if (this.videoStatusMap.get(video.videoId) === "summarizing") return;
+    // 화면이 갱신되기 전에 자동 요약이나 다른 기기가 이미 요약했으면 노트를 또 만들지 않는다.
+    if (this.isSummarized(video.videoId)) {
+      this.updateVideoStatus(video.videoId, "completed");
+      return;
+    }
     this.videoErrorMap.delete(video.videoId);
     // 상태를 "summarizing"으로 변경하고 UI 업데이트
     this.updateVideoStatus(video.videoId, "summarizing");

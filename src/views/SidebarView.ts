@@ -36,6 +36,8 @@ export interface SubscriptionDependencies {
   app: App;
   /** 영상 요약 완료를 영구 저장하는 콜백 (FeedView로 전달) */
   markSummarized?: (videoId: string) => Promise<void>;
+  /** 볼트에 있는 그 영상의 요약 노트 (FeedView로 전달) */
+  findSummaryNote?: (videoId: string) => TFile | undefined;
 }
 
 /**
@@ -328,13 +330,14 @@ export class SidebarView extends ItemView {
   }
 
   /**
-   * 설정이 저장될 때마다 호출된다. UI 언어가 바뀌었으면 사이드바 전체를 새 언어로 다시 그리고,
-   * 아니면 현황 패널만 갱신한다. 요약 진행 중에는 진행 표시를 지우지 않도록 다시 그리지 않는다.
+   * 설정이 저장되거나 요약 노트가 생기고 지워질 때마다 호출된다. UI 언어가 바뀌었으면 사이드바 전체를 새 언어로
+   * 다시 그리고, 아니면 현황 패널과 피드의 요약 상태만 갱신한다. 요약 진행 중에는 진행 표시를 지우지 않도록 다시 그리지 않는다.
    */
   onSettingsChanged(): void {
     const language = this.getSettings?.()?.language;
     if (!language || language === this.renderedLanguage || this.isProcessing) {
       this.refreshInfo();
+      this.feedView?.refreshStatuses();
       return;
     }
     // 입력해 둔 값은 다시 그린 뒤에도 유지한다.
@@ -413,6 +416,7 @@ export class SidebarView extends ItemView {
       getSettings: this.getSettings,
       app: this.subscriptionDeps.app,
       markSummarized: this.subscriptionDeps.markSummarized,
+      findSummaryNote: this.subscriptionDeps.findSummaryNote,
     });
 
     this.feedView.render();

@@ -67,7 +67,7 @@ Click the YouTube icon in the left ribbon, or run **Open sidebar** from the comm
 
 ### Subscription feed tab
 
-Add a YouTube Data API key and channels in settings to see each channel's latest videos, organized by group. Click a video title to open it on YouTube, or click **Summarize** to summarize it with the progress stage shown on the item. Summarized videos are marked as complete, and you can click the marker to open a note created in the current session. If the channels cannot be loaded, the reason (such as an invalid API key) is shown. Shorts are not listed; only regular videos count toward the per-channel number.
+Add a YouTube Data API key and channels in settings to see each channel's latest videos, organized by group. Click a video title to open it on YouTube, or click **Summarize** to summarize it with the progress stage shown on the item. Summarized videos are marked as complete, and clicking the marker opens the summary note, including one created on another device. The marks update while the feed is open, when auto summarize finishes or a summary note syncs from another device. If the channels cannot be loaded, the reason (such as an invalid API key) is shown. Shorts are not listed; only regular videos count toward the per-channel number.
 
 ### Auto summarize
 
@@ -75,11 +75,11 @@ Each channel has its own section in settings, headed by the channel name. Turn o
 
 - **Which videos**: regular videos (no Shorts) uploaded after you turned the toggle on, and not summarized yet. Videos that were already up when you turned it on are left alone.
 - **When**: once at least one day has passed since upload. The wait gives YouTube time to generate automatic captions.
-- **How often**: the plugin checks the channels once a day, while Obsidian is open. Restarting Obsidian does not trigger another check on the same day. Because of the daily check, a note can appear up to about two days after upload.
+- **How often**: the plugin checks the channels once a day, while Obsidian is open. Restarting Obsidian does not trigger another check on the same day. Because of the daily check, a note can appear up to about two days after upload. The first check waits five minutes after Obsidian starts, so notes made on other devices have time to sync.
 - **Captions still missing**: this is not treated as a failure. The video is tried again at the next daily check, with no notice.
 - **Model errors**: if the AI provider fails after the request was sent, you get a notice and the video is not retried automatically until Obsidian restarts, so a failing video does not keep costing money. Summarize it from the feed to retry by hand.
 - **Where**: notes go to the channel's save folder, or the subscription save folder if none is set. A notice appears for each note created.
-- **Several devices**: a video counts as summarized when its summary note is in the vault (frontmatter tag `youtube-summary` and the video `url`), so a video summarized on one device, automatically or by hand, is not summarized again on another once the note has synced. If your sync also carries the plugin's `data.json`, the plugin re-reads it when it changes and merges the summarized marks. Two devices that check before the note has synced can still both summarize the same video.
+- **Several devices**: a video counts as summarized when its summary note is in the vault (frontmatter tag `youtube-summary` and the video `url`), so a video summarized on one device, automatically or by hand, is not summarized again on another once the note has synced. If your sync also carries the plugin's `data.json`, the plugin re-reads it when it changes and merges the summarized marks. Two devices that check before the note has synced can still both summarize the same video, so turn on **Run auto summarize on this device** (subscription settings) on only one of them. That switch is saved separately on each device and is not synced.
 - **Limit**: only the latest videos in the feed (the per-channel number, 1–10) are considered, so a channel that uploads more than that within a day can have videos skipped.
 
 Auto summarize sends captions to your AI provider and uses its paid quota without asking each time. Each daily check also uses two YouTube Data API quota units per channel.
@@ -184,6 +184,7 @@ Caption collection depends on YouTube's public player response, so it can be aff
 | Channel save folder / Group | Per-channel save location and feed group |
 | Videos per channel | The latest 1–10 videos, not counting Shorts |
 | Auto summarize (per channel) | Off by default. Summarizes the channel's new videos one day after upload; checked once a day |
+| Run auto summarize on this device | On by default. Saved on each device and not synced. If several devices share the vault, keep it on for only one |
 
 The input character count is not a token count, so set it to fit your model's context window. If a translation or summary response is cut off by the output limit, no note is saved. Each model request waits up to 3 minutes; Obsidian's `requestUrl` has no network cancellation API, so the provider may still finish processing after a timeout.
 
