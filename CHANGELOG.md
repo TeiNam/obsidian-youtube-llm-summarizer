@@ -12,6 +12,8 @@ Notable changes to this plugin. Versions match the release tags.
 - URL 요약 탭 현황 패널에 자동 요약 현황을 보여줍니다. 이 기기에서 실행하는지, 마지막 점검과 다음 점검 시각, 지난 점검 때 대기 중이던 영상 수입니다.
 - New summary notes have `channel`, `published` (upload date), and `genre` in their frontmatter, so you can collect notes by channel or genre with search or Dataview. Existing notes are not changed.
 - 새 요약 노트의 프론트매터에 `channel`(채널명), `published`(업로드 날짜), `genre`(장르)를 넣습니다. 검색이나 Dataview로 채널별·장르별로 모아 볼 수 있습니다. 이미 만든 노트는 바꾸지 않습니다.
+- Two commands: **Summarize YouTube link in selection, note, or clipboard** summarizes the first YouTube video link in the selection, the current note, or the clipboard, in that order. **Check auto summarize channels now** checks the auto summarize channels without waiting for the daily check.
+- 명령 두 개를 추가했습니다. **선택 영역·현재 노트·클립보드의 유튜브 링크 요약**은 선택 영역, 현재 노트, 클립보드 순으로 찾아 처음 나온 유튜브 영상 링크를 요약합니다. **자동 요약 채널 지금 점검**은 하루 한 번의 점검을 기다리지 않고 자동 요약 채널을 바로 점검합니다.
 
 ### Changed
 

@@ -427,6 +427,17 @@ export class SidebarView extends ItemView {
     void this.feedView.loadFeed();
   }
 
+  /** 명령으로 받은 주소를 URL 탭에 넣고 요약한다. 진행 표시와 오류 처리는 요약 버튼과 같다 */
+  async summarizeUrl(url: string): Promise<void> {
+    if (this.isProcessing) {
+      new Notice(this.tr.noticeSummaryBusy);
+      return;
+    }
+    this.switchTab("url");
+    this.urlInput.value = url;
+    await this.handleSummarize();
+  }
+
   /**
    * 요약 버튼 클릭 시 실행되는 핸들러
    * URL 검증 → 모델 설정 검증 → SummarizerService.summarize() 호출

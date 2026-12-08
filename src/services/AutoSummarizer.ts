@@ -61,20 +61,32 @@ export function selectAutoSummaryVideos(
     .filter((video) => now - Date.parse(video.publishedAt) >= AUTO_SUMMARY_DELAY_MS);
 }
 
+/** 자동 요약을 돌릴 수 없는 이유 (사용자에게 보여줄 문구). 돌릴 수 있으면 null */
+export function autoSummaryBlocker(settings: PluginSettings): string | null {
+  const tr = t(settings.language);
+  if (!settings.monitoredChannels.some((channel) => channel.autoSummarizeSince)) return tr.noticeAutoSummaryNoChannels;
+  if (!settings.youtubeDataApiKey.trim()) return tr.infoFeedNeedsKey;
+  return getAiConfigurationError(settings) ?? null;
+}
+
 /** 자동 요약을 켠 채널의 새 영상을 하루에 한 번 점검해 요약 노트로 만든다 */
 export class AutoSummarizer {
   private isRunning = false;
 
   constructor(private deps: AutoSummarizerDependencies) {}
 
-  async run(): Promise<void> {
-    if (this.isRunning) return;
+  /**
+   * 점검할 때가 됐으면 채널을 점검한다. isForced면 하루 한 번 간격을 기다리지 않는다 (명령으로 지금 점검).
+   * 점검했으면 true, 이미 점검 중이거나 돌릴 수 없거나 아직 때가 아니면 false
+   */
+  async run(isForced = false): Promise<boolean> {
+    if (this.isRunning) return false;
     const settings = this.deps.getSettings();
+    if (autoSummaryBlocker(settings)) return false;
     const channels = settings.monitoredChannels.filter((channel) => channel.autoSummarizeSince);
-    if (!channels.length || !settings.youtubeDataApiKey.trim() || getAiConfigurationError(settings)) return;
     const now = Date.now();
     const checkedAt = Date.parse(settings.autoSummaryCheckedAt);
-    if (now - checkedAt < AUTO_SUMMARY_CHECK_INTERVAL_MS) return;
+    if (!isForced && now - checkedAt < AUTO_SUMMARY_CHECK_INTERVAL_MS) return false;
 
     this.isRunning = true;
     try {
@@ -88,6 +100,7 @@ export class AutoSummarizer {
       // 이번 점검에서 포기한 영상까지 반영된 최신 설정으로 센다.
       const pendingCount = pendingAutoSummaryVideos(fetched, this.deps.getSettings(), isSummarized).length;
       await this.deps.markChecked(new Date(now).toISOString(), pendingCount);
+      return true;
     } finally {
       this.isRunning = false;
     }

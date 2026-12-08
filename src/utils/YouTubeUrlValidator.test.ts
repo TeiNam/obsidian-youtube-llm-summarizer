@@ -4,7 +4,7 @@
 // ============================================================
 
 import { describe, it, expect } from "vitest";
-import { validateYouTubeUrl, extractVideoId } from "./YouTubeUrlValidator";
+import { validateYouTubeUrl, extractVideoId, findYouTubeUrl } from "./YouTubeUrlValidator";
 
 describe("validateYouTubeUrl", () => {
   // 빈 문자열 입력 테스트
@@ -315,5 +315,23 @@ describe("extractVideoId - 에지 케이스", () => {
     it("빈 v 파라미터에서는 null을 반환한다", () => {
       expect(extractVideoId("https://youtube.com/watch?v=")).toBeNull();
     });
+  });
+});
+
+describe("findYouTubeUrl", () => {
+  it("글에서 처음 나오는 유튜브 영상 주소를 찾는다", () => {
+    expect(findYouTubeUrl("참고: https://example.com/a 그리고 https://youtu.be/dQw4w9WgXcQ 와 https://youtu.be/aaaaaaaaaaa"))
+      .toBe("https://youtu.be/dQw4w9WgXcQ");
+    // 마크다운 링크, 꺾쇠 링크, 문장 끝 마침표
+    expect(findYouTubeUrl("[영상](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30)")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30");
+    expect(findYouTubeUrl("<https://youtu.be/dQw4w9WgXcQ>")).toBe("https://youtu.be/dQw4w9WgXcQ");
+    expect(findYouTubeUrl("이 영상 보세요 youtube.com/shorts/dQw4w9WgXcQ.")).toBe("youtube.com/shorts/dQw4w9WgXcQ");
+  });
+
+  it("영상 주소가 아니거나 글이 없으면 null", () => {
+    expect(findYouTubeUrl("채널 https://www.youtube.com/@channel 만 있음")).toBeNull();
+    expect(findYouTubeUrl("")).toBeNull();
+    expect(findYouTubeUrl(null)).toBeNull();
+    expect(findYouTubeUrl(undefined)).toBeNull();
   });
 });

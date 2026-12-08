@@ -118,3 +118,15 @@ export function validateYouTubeUrl(url: string): ValidationResult {
     error: "invalid",
   };
 }
+
+/** 글 속 주소 후보: 공백이나 마크다운 링크·꺾쇠·따옴표의 닫는 문자 전까지 */
+const YOUTUBE_URL_IN_TEXT = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s)\]>"'`]+/g;
+
+/** 글에서 처음 나오는 유튜브 영상 주소. 문장 끝의 마침표 같은 문장 부호는 뗀다. 없으면 null */
+export function findYouTubeUrl(text: string | null | undefined): string | null {
+  for (const match of text?.match(YOUTUBE_URL_IN_TEXT) ?? []) {
+    const candidate = match.replace(/[.,;:!?]+$/, "");
+    if (extractVideoId(candidate)) return candidate;
+  }
+  return null;
+}

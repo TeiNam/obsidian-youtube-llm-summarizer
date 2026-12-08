@@ -58,6 +58,11 @@ Requires Obsidian 1.13.0 or later. API key authentication works on desktop and m
 
 Click the YouTube icon in the left ribbon, or run **Open sidebar** from the command palette, to open the sidebar. You can also switch tabs with Enter, Space, and the left and right arrow keys.
 
+The command palette also has:
+
+- **Summarize YouTube link in selection, note, or clipboard**: summarizes the first YouTube video link it finds, looking at the selected text first, then the current note, then the clipboard. The summary runs in the URL summary tab with its progress shown, as if you had pasted the link and clicked **Summarize**.
+- **Check auto summarize channels now**: checks the channels that have auto summarize on right away, without waiting for the daily check. It runs even when **Run auto summarize on this device** is off, because you asked for it.
+
 ### URL summary tab
 
 - **Single summary**: Paste a YouTube link and press Enter or click **Summarize**. The view shows each stage (extracting captions → translating → summarizing → creating the note), and when it finishes, the **Open note** link opens the new note.

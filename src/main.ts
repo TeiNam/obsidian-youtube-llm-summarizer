@@ -21,7 +21,10 @@ import { requestHttp } from "./services/http";
 import { migratePlaintextSecrets, resolveSecrets } from "./services/secrets";
 import { YouTubeDataApiClient } from "./services/YouTubeDataApiClient";
 import { SubscriptionManager } from "./services/SubscriptionManager";
-import { AutoSummarizer, AUTO_SUMMARY_STARTUP_DELAY_MS, AUTO_SUMMARY_TIMER_MS } from "./services/AutoSummarizer";
+import {
+  AutoSummarizer, autoSummaryBlocker, AUTO_SUMMARY_STARTUP_DELAY_MS, AUTO_SUMMARY_TIMER_MS,
+} from "./services/AutoSummarizer";
+import { findYouTubeUrl } from "./utils/YouTubeUrlValidator";
 
 /** 이 기기에서 자동 요약을 실행할지 저장하는 기기별(동기화되지 않는) 저장소 키 */
 const AUTO_SUMMARY_DEVICE_KEY = "youtube-llm-summarizer-auto-summary-device";
@@ -30,6 +33,15 @@ const VIEW_REFRESH_DEBOUNCE_MS = 500;
 /** 기기마다 쌓이고, 동기화될 때 덮어쓰지 않고 합치는 영상 ID 목록 */
 const MERGED_VIDEO_ID_KEYS = ["summarizedVideoIds", "autoSummaryFailedVideoIds"] as const;
 type MergedVideoIdKey = typeof MERGED_VIDEO_ID_KEYS[number];
+
+/** 클립보드의 글. 읽을 수 없으면(권한 거부 등) 빈 문자열 */
+async function readClipboardText(): Promise<string> {
+  try {
+    return await navigator.clipboard.readText();
+  } catch {
+    return "";
+  }
+}
 
 /**
  * 유튜브 요약 플러그인 메인 클래스
@@ -84,11 +96,19 @@ export default class YouTubeSummarizerPlugin extends Plugin {
     });
 
     // 리본을 숨긴 사용자도 명령 팔레트에서 사이드바를 열 수 있게 한다.
+    const tr = t(this.settings.language);
     this.addCommand({
       id: "open-sidebar",
-      name: t(this.settings.language).commandOpenSidebar,
+      name: tr.commandOpenSidebar,
       callback: () => {
         void this.activateView();
+      },
+    });
+    this.addCommand({
+      id: "summarize-link",
+      name: tr.commandSummarizeLink,
+      callback: () => {
+        void this.summarizeLinkInContext();
       },
     });
 
@@ -135,6 +155,46 @@ export default class YouTubeSummarizerPlugin extends Plugin {
       this.register(() => window.clearTimeout(timer));
     });
     this.registerInterval(window.setInterval(runAutoSummary, AUTO_SUMMARY_TIMER_MS));
+    this.addCommand({
+      id: "check-auto-summary-now",
+      name: tr.commandCheckAutoSummary,
+      callback: () => {
+        void this.checkAutoSummaryNow(autoSummarizer);
+      },
+    });
+  }
+
+  /** 선택 영역 → 현재 노트 → 클립보드 순으로 처음 찾은 유튜브 링크를 사이드바에서 요약한다 */
+  private async summarizeLinkInContext(): Promise<void> {
+    const { workspace, vault } = this.app;
+    const file = workspace.getActiveFile();
+    const url = findYouTubeUrl(workspace.activeEditor?.editor?.getSelection())
+      ?? findYouTubeUrl(file ? await vault.cachedRead(file) : null)
+      ?? findYouTubeUrl(await readClipboardText());
+    if (!url) {
+      new Notice(t(this.settings.language).noticeNoYouTubeLink);
+      return;
+    }
+    const view = await this.activateView();
+    await view?.summarizeUrl(url);
+  }
+
+  /** 하루 한 번 간격을 기다리지 않고 자동 요약 채널을 지금 점검한다. 이 기기의 자동 요약 스위치와 관계없다 */
+  private async checkAutoSummaryNow(autoSummarizer: AutoSummarizer): Promise<void> {
+    const tr = t(this.settings.language);
+    const blocker = autoSummaryBlocker(this.getResolvedSettings());
+    if (blocker) {
+      new Notice(blocker);
+      return;
+    }
+    new Notice(tr.noticeAutoSummaryChecking);
+    try {
+      const hasChecked = await autoSummarizer.run(true);
+      new Notice(hasChecked ? tr.noticeAutoSummaryChecked(this.settings.autoSummaryPendingCount) : tr.noticeAutoSummaryRunning);
+    } catch (error) {
+      console.error("YouTube LLM Summarizer: auto summary check failed", error);
+      new Notice(error instanceof Error ? error.message : tr.errorFetchSubscriptions);
+    }
   }
 
   /**
@@ -283,7 +343,8 @@ export default class YouTubeSummarizerPlugin extends Plugin {
     }
   }
 
-  async activateView(): Promise<void> {
+  /** 사이드바를 열고 그 뷰를 돌려준다 */
+  async activateView(): Promise<SidebarView | undefined> {
     const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(VIEW_TYPE_YOUTUBE_SUMMARIZER)[0];
 
@@ -298,8 +359,8 @@ export default class YouTubeSummarizerPlugin extends Plugin {
       }
     }
 
-    if (leaf) {
-      await workspace.revealLeaf(leaf);
-    }
+    if (!leaf) return undefined;
+    await workspace.revealLeaf(leaf);
+    return leaf.view instanceof SidebarView ? leaf.view : undefined;
   }
 }
