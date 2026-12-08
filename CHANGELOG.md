@@ -8,6 +8,8 @@ Notable changes to this plugin. Versions match the release tags.
 
 - A **Run auto summarize on this device** switch in the subscription settings. It is saved on each device and not synced, so when several devices share a vault you can let only one of them run auto summarize.
 - 구독 설정에 **이 기기에서 자동 요약 실행** 스위치를 추가했습니다. 기기마다 따로 저장되며 동기화되지 않아, 여러 기기에서 같은 볼트를 쓸 때 한 기기에서만 자동 요약을 돌릴 수 있습니다.
+- The status panel of the URL summary tab shows auto summarize: whether it runs on this device, the last and next check, and how many videos were waiting at the last check.
+- URL 요약 탭 현황 패널에 자동 요약 현황을 보여줍니다. 이 기기에서 실행하는지, 마지막 점검과 다음 점검 시각, 지난 점검 때 대기 중이던 영상 수입니다.
 
 ### Changed
 

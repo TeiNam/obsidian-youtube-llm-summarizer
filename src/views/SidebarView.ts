@@ -11,6 +11,7 @@ import { getAiConfigurationError } from "../services/AiModelClient";
 import { AI_MODEL_FIELDS, AI_PROVIDER_LABELS, MonitoredChannel, PluginSettings, SummaryStage } from "../models/types";
 import { Language, t, Translations } from "../i18n";
 import { SubscriptionManager } from "../services/SubscriptionManager";
+import { autoSummaryInfoRows } from "./autoSummaryInfo";
 import { FeedView } from "./FeedView";
 import { stageText } from "./stageText";
 
@@ -38,6 +39,8 @@ export interface SubscriptionDependencies {
   markSummarized?: (videoId: string) => Promise<void>;
   /** 볼트에 있는 그 영상의 요약 노트 (FeedView로 전달) */
   findSummaryNote?: (videoId: string) => TFile | undefined;
+  /** 이 기기에서 자동 요약을 실행하는지 (현황 패널 표시용) */
+  isAutoSummaryEnabledOnDevice?: () => boolean;
 }
 
 /**
@@ -368,6 +371,7 @@ export class SidebarView extends ItemView {
       [tr.infoFeedLabel, feedStatus],
       [tr.infoGroupsLabel, String(groupCount)],
       [tr.infoChannelsLabel, String(channels.length)],
+      ...autoSummaryInfoRows(settings, this.subscriptionDeps?.isAutoSummaryEnabledOnDevice?.() ?? true, Date.now(), tr),
     ];
     for (const [label, value] of rows) {
       const row = this.infoEl.createDiv({ cls: "youtube-summarizer-info-row" });

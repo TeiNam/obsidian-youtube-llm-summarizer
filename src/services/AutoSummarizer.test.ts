@@ -69,7 +69,7 @@ describe("AutoSummarizer", () => {
         current = { ...current, autoSummaryFailedVideoIds: [...current.autoSummaryFailedVideoIds, videoId] };
       }),
       isSummarized: (videoId: string) => current.summarizedVideoIds.includes(videoId) || syncedNotes.includes(videoId),
-      markChecked: vi.fn(async (checkedAt: string) => {
+      markChecked: vi.fn(async (checkedAt: string, _pendingCount: number) => {
         current = { ...current, autoSummaryCheckedAt: checkedAt };
       }),
       notify: vi.fn(),
@@ -93,6 +93,16 @@ describe("AutoSummarizer", () => {
     );
     expect(deps.markSummarized).toHaveBeenCalledWith("ready");
     expect(deps.notify).toHaveBeenCalledWith(t("ko").noticeAutoSummarized("제목 ready"));
+    expect(deps.markChecked).toHaveBeenCalledWith(new Date(NOW).toISOString(), 0);
+  });
+
+  it("업로드 후 하루가 안 된 영상은 요약하지 않고 대기 영상으로 센다", async () => {
+    const summarize = vi.fn().mockResolvedValue({});
+    const { deps, auto } = setup(summarize);
+    deps.fetchVideos.mockResolvedValue([feed("UC1", [video("too-new", hoursAgo(3)), video("ready", hoursAgo(48))])]);
+    await auto.run();
+    expect(summarize).toHaveBeenCalledOnce();
+    expect(deps.markChecked).toHaveBeenCalledWith(new Date(NOW).toISOString(), 1);
   });
 
   it("채널 점검은 하루에 한 번만 한다", async () => {
@@ -114,6 +124,8 @@ describe("AutoSummarizer", () => {
     await auto.run();
     expect(deps.markSummarized).not.toHaveBeenCalled();
     expect(deps.notify).not.toHaveBeenCalled();
+    // 자막을 기다리는 영상은 대기 영상으로 센다.
+    expect(deps.markChecked).toHaveBeenLastCalledWith(new Date(NOW).toISOString(), 1);
     await auto.run();
     expect(summarize).toHaveBeenCalledOnce();
     nextDay();

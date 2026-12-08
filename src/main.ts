@@ -72,6 +72,7 @@ export default class YouTubeSummarizerPlugin extends Plugin {
           app: this.app,
           markSummarized: (videoId: string) => this.markVideoSummarized(videoId),
           findSummaryNote: (videoId: string) => this.getSummaryNote(videoId),
+          isAutoSummaryEnabledOnDevice: () => this.isAutoSummaryEnabledOnDevice(),
         });
         return view;
       }
@@ -111,9 +112,10 @@ export default class YouTubeSummarizerPlugin extends Plugin {
       markSummarized: (videoId) => this.markVideoSummarized(videoId),
       markFailed: (videoId) => this.addVideoId("autoSummaryFailedVideoIds", videoId),
       isSummarized: (videoId) => this.isVideoSummarized(videoId),
-      markChecked: async (checkedAt) => {
-        this.settings = { ...this.settings, autoSummaryCheckedAt: checkedAt };
-        await this.saveData(this.settings);
+      markChecked: async (checkedAt, pendingCount) => {
+        this.settings = { ...this.settings, autoSummaryCheckedAt: checkedAt, autoSummaryPendingCount: pendingCount };
+        // 현황 패널의 마지막 점검·대기 영상 수도 갱신한다.
+        await this.saveSettings();
       },
       notify: (message) => {
         new Notice(message);

@@ -28,16 +28,15 @@ export interface AutoSummarizerDependencies {
   markFailed(videoId: string): Promise<void>;
   /** 이 기기의 요약 기록이나 볼트의 요약 노트(다른 기기에서 만든 것 포함)가 있는지 */
   isSummarized(videoId: string): boolean;
-  /** 점검을 마친 시각을 저장한다. Obsidian을 다시 켜도 하루 한 번만 점검하기 위함 */
-  markChecked(checkedAt: string): Promise<void>;
+  /** 점검을 마친 시각과 아직 요약을 기다리는 영상 수를 저장한다. Obsidian을 다시 켜도 하루 한 번만 점검하기 위함 */
+  markChecked(checkedAt: string, pendingCount: number): Promise<void>;
   notify(message: string): void;
 }
 
-/** 자동 요약 대상: 자동 요약을 켠 뒤 올라왔고, 업로드 후 하루가 지났으며, 아직 요약하지도 포기하지도 않은 영상 */
-export function selectAutoSummaryVideos(
+/** 자동 요약을 기다리는 영상: 자동 요약을 켠 뒤 올라왔고, 아직 요약하지도 포기하지도 않은 영상 */
+export function pendingAutoSummaryVideos(
   channelVideos: ChannelVideos[],
   settings: PluginSettings,
-  now: number,
   isSummarized: (videoId: string) => boolean
 ): VideoItem[] {
   return channelVideos.flatMap((group) => {
@@ -45,14 +44,21 @@ export function selectAutoSummaryVideos(
       .find((channel) => channel.channelId === group.channelId)?.autoSummarizeSince;
     if (!enabledSince) return [];
     const enabledAt = Date.parse(enabledSince);
-    return group.videos.filter((video) => {
-      const publishedAt = Date.parse(video.publishedAt);
-      return publishedAt >= enabledAt
-        && now - publishedAt >= AUTO_SUMMARY_DELAY_MS
-        && !isSummarized(video.videoId)
-        && !settings.autoSummaryFailedVideoIds.includes(video.videoId);
-    });
+    return group.videos.filter((video) => Date.parse(video.publishedAt) >= enabledAt
+      && !isSummarized(video.videoId)
+      && !settings.autoSummaryFailedVideoIds.includes(video.videoId));
   });
+}
+
+/** 자동 요약 대상: 기다리는 영상 중 업로드 후 하루가 지난 영상 */
+export function selectAutoSummaryVideos(
+  channelVideos: ChannelVideos[],
+  settings: PluginSettings,
+  now: number,
+  isSummarized: (videoId: string) => boolean
+): VideoItem[] {
+  return pendingAutoSummaryVideos(channelVideos, settings, isSummarized)
+    .filter((video) => now - Date.parse(video.publishedAt) >= AUTO_SUMMARY_DELAY_MS);
 }
 
 /** 자동 요약을 켠 채널의 새 영상을 하루에 한 번 점검해 요약 노트로 만든다 */
@@ -73,12 +79,15 @@ export class AutoSummarizer {
     this.isRunning = true;
     try {
       const fetched = await this.deps.fetchVideos({ ...settings, monitoredChannels: channels });
-      for (const video of selectAutoSummaryVideos(fetched, settings, now, (videoId) => this.deps.isSummarized(videoId))) {
+      const isSummarized = (videoId: string): boolean => this.deps.isSummarized(videoId);
+      for (const video of selectAutoSummaryVideos(fetched, settings, now, isSummarized)) {
         // 점검 도중 사용자가 직접 요약했거나 다른 기기의 노트가 동기화된 영상은 건너뛴다.
-        if (this.deps.isSummarized(video.videoId)) continue;
+        if (isSummarized(video.videoId)) continue;
         await this.summarize(video, settings, now);
       }
-      await this.deps.markChecked(new Date(now).toISOString());
+      // 이번 점검에서 포기한 영상까지 반영된 최신 설정으로 센다.
+      const pendingCount = pendingAutoSummaryVideos(fetched, this.deps.getSettings(), isSummarized).length;
+      await this.deps.markChecked(new Date(now).toISOString(), pendingCount);
     } finally {
       this.isRunning = false;
     }

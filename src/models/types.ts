@@ -100,6 +100,8 @@ export interface PluginSettings {
   monitoredChannels: MonitoredChannel[];
   /** 자동 요약이 채널을 마지막으로 점검한 시각(ISO 8601). 하루에 한 번만 점검하는 데 쓴다 */
   autoSummaryCheckedAt: string;
+  /** 지난 점검 때 자동 요약을 기다리던 영상 수 (업로드 후 하루가 안 됐거나 자막을 기다리는 영상). 현황 패널 표시용 */
+  autoSummaryPendingCount: number;
   /** 구독 영상 요약 저장 폴더 경로 */
   subscriptionSaveFolderPath: string;
   /** 채널당 가져올 최신 영상 개수 (기본값: 6, 범위: 1~10) */
@@ -201,6 +203,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   youtubeDataApiKey: "",
   monitoredChannels: [],
   autoSummaryCheckedAt: "",
+  autoSummaryPendingCount: 0,
   subscriptionSaveFolderPath: "YouTube Subscriptions",
   videosPerChannel: 6,
   summarizedVideoIds: [],

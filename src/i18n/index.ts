@@ -54,6 +54,15 @@ export interface Translations {
   infoFeedNoChannels: string;
   infoChannelsLabel: string;
   infoGroupsLabel: string;
+  infoAutoSummaryLabel: string;
+  infoAutoSummaryChannels: (count: number) => string;
+  infoAutoSummaryDeviceOff: string;
+  infoAutoSummaryLastCheckLabel: string;
+  infoAutoSummaryNever: string;
+  infoAutoSummaryNextCheckLabel: string;
+  infoAutoSummaryAfter: (time: string) => string;
+  infoAutoSummarySoon: string;
+  infoAutoSummaryPendingLabel: string;
   bulkCancelButton: string;
   bulkSkipped: (count: number) => string;
   bulkCancelled: (count: number) => string;
@@ -230,6 +239,15 @@ const en: Translations = {
   infoFeedNoChannels: "No channels added",
   infoChannelsLabel: "Channels",
   infoGroupsLabel: "Groups",
+  infoAutoSummaryLabel: "Auto summarize",
+  infoAutoSummaryChannels: (count) => (count === 1 ? "On for 1 channel" : `On for ${count} channels`),
+  infoAutoSummaryDeviceOff: "Off on this device",
+  infoAutoSummaryLastCheckLabel: "Last check",
+  infoAutoSummaryNever: "Not yet",
+  infoAutoSummaryNextCheckLabel: "Next check",
+  infoAutoSummaryAfter: (time) => `After ${time}`,
+  infoAutoSummarySoon: "Within an hour",
+  infoAutoSummaryPendingLabel: "Waiting videos",
   bulkCancelButton: "Stop after current video",
   bulkSkipped: (count) => `${count} line(s) are not YouTube links and were skipped.`,
   bulkCancelled: (count) => `Stopped. ${count} link(s) were not processed.`,
@@ -402,6 +420,15 @@ const ko: Translations = {
   infoFeedNoChannels: "추가된 채널 없음",
   infoChannelsLabel: "구독 채널",
   infoGroupsLabel: "그룹",
+  infoAutoSummaryLabel: "자동 요약",
+  infoAutoSummaryChannels: (count) => `채널 ${count}개에서 켜짐`,
+  infoAutoSummaryDeviceOff: "이 기기에서는 꺼짐",
+  infoAutoSummaryLastCheckLabel: "마지막 점검",
+  infoAutoSummaryNever: "아직 없음",
+  infoAutoSummaryNextCheckLabel: "다음 점검",
+  infoAutoSummaryAfter: (time) => `${time} 이후`,
+  infoAutoSummarySoon: "1시간 안",
+  infoAutoSummaryPendingLabel: "대기 중인 영상",
   bulkCancelButton: "현재 영상까지만 하고 중단",
   bulkSkipped: (count) => `유튜브 링크가 아닌 ${count}줄은 건너뛰었습니다.`,
   bulkCancelled: (count) => `중단했습니다. 남은 링크 ${count}개는 처리하지 않았습니다.`,
@@ -574,6 +601,15 @@ const ja: Translations = {
   infoFeedNoChannels: "追加されたチャンネルなし",
   infoChannelsLabel: "登録チャンネル",
   infoGroupsLabel: "グループ",
+  infoAutoSummaryLabel: "自動要約",
+  infoAutoSummaryChannels: (count) => `${count}チャンネルでオン`,
+  infoAutoSummaryDeviceOff: "このデバイスではオフ",
+  infoAutoSummaryLastCheckLabel: "前回の確認",
+  infoAutoSummaryNever: "まだありません",
+  infoAutoSummaryNextCheckLabel: "次回の確認",
+  infoAutoSummaryAfter: (time) => `${time}以降`,
+  infoAutoSummarySoon: "1時間以内",
+  infoAutoSummaryPendingLabel: "待機中の動画",
   bulkCancelButton: "現在の動画が終わったら中止",
   bulkSkipped: (count) => `YouTubeリンクではない${count}行をスキップしました。`,
   bulkCancelled: (count) => `中止しました。残りのリンク${count}件は処理していません。`,
