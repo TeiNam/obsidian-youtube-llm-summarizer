@@ -199,6 +199,8 @@ describe("SettingsTab", () => {
       saveSettings: vi.fn().mockResolvedValue(undefined),
       // 테스트에서는 비밀 저장소 없이 설정 값을 그대로 쓴다.
       getResolvedSettings: () => mockPlugin.settings,
+      isAutoSummaryEnabledOnDevice: () => true,
+      setAutoSummaryEnabledOnDevice: vi.fn(),
     };
     settingsTab = createTab(app, mockPlugin);
   });
@@ -632,6 +634,13 @@ describe("SettingsTab", () => {
       await toggleByName.get(tr.channelAutoSummaryLabel)!(false);
       expect(mockPlugin.settings.monitoredChannels[0].autoSummarizeSince).toBeUndefined();
       expect(mockPlugin.saveSettings).toHaveBeenCalledTimes(2);
+    });
+
+    it("이 기기에서 자동 요약 실행 토글은 설정 파일이 아니라 기기별 저장소에 저장한다", async () => {
+      settingsTab.update();
+      await toggleByName.get(tr.autoSummaryDeviceLabel)!(false);
+      expect(mockPlugin.setAutoSummaryEnabledOnDevice).toHaveBeenCalledWith(false);
+      expect(mockPlugin.saveSettings).not.toHaveBeenCalled();
     });
 
     it("채널 그룹 텍스트 입력 변경 시 group이 업데이트된다", async () => {

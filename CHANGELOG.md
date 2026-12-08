@@ -2,6 +2,25 @@
 
 Notable changes to this plugin. Versions match the release tags.
 
+## Unreleased
+
+### Added
+
+- A **Run auto summarize on this device** switch in the subscription settings. It is saved on each device and not synced, so when several devices share a vault you can let only one of them run auto summarize.
+- 구독 설정에 **이 기기에서 자동 요약 실행** 스위치를 추가했습니다. 기기마다 따로 저장되며 동기화되지 않아, 여러 기기에서 같은 볼트를 쓸 때 한 기기에서만 자동 요약을 돌릴 수 있습니다.
+
+### Changed
+
+- Auto summarize waits five minutes after Obsidian starts before its first check, so summary notes made on other devices have time to sync first.
+- 자동 요약은 Obsidian을 켠 뒤 5분 기다렸다가 첫 점검을 합니다. 다른 기기에서 만든 요약 노트가 먼저 동기화될 시간을 둡니다.
+- The open subscription feed updates its summarized marks when auto summarize finishes or a summary note syncs from another device. Pressing **Summarize** on a video that was summarized in the meantime no longer creates a second note. The completed marker opens the summary note even when it was created on another device or before Obsidian restarted.
+- 열어 둔 구독 피드도 자동 요약이 끝나거나 다른 기기의 요약 노트가 동기화되면 완료 표시가 바로 바뀝니다. 그사이 요약된 영상의 **요약하기**를 눌러도 노트를 하나 더 만들지 않습니다. 완료 표시는 다른 기기에서 만들었거나 Obsidian을 다시 켜기 전에 만든 요약 노트도 엽니다.
+
+### Fixed
+
+- The feed no longer reads every note in the vault each time it checks a video, which made the feed slow in large vaults in 1.3.0. Summary notes are indexed once at startup and the index is updated as notes change.
+- 1.3.0에서는 피드가 영상마다 볼트의 모든 노트를 다시 읽어 노트가 많으면 느렸습니다. 이제 시작할 때 요약 노트를 한 번 색인하고, 노트가 바뀔 때마다 색인만 고칩니다.
+
 ## 1.3.0
 
 ### Changed

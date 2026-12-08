@@ -63,6 +63,9 @@ export interface YouTubeSummarizerPluginInterface {
   getResolvedSettings(): PluginSettings;
   /** 채널 ID로 채널 정보를 조회하는 메서드 (YouTube Data API 사용) */
   fetchChannelInfo?(channelId: string): Promise<SubscriptionChannel>;
+  /** 이 기기에서 자동 요약을 실행할지 (기기마다 따로 저장, 동기화하지 않음) */
+  isAutoSummaryEnabledOnDevice(): boolean;
+  setAutoSummaryEnabledOnDevice(isEnabled: boolean): void;
 }
 
 /**
@@ -501,6 +504,19 @@ export class SettingsTab extends PluginSettingTab {
                 const clamped = Math.min(10, Math.max(1, Math.round(value)));
                 this.plugin.settings.videosPerChannel = clamped;
                 await this.plugin.saveSettings();
+              });
+          });
+        },
+      },
+      {
+        name: tr.autoSummaryDeviceLabel,
+        desc: tr.autoSummaryDeviceDesc,
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.plugin.isAutoSummaryEnabledOnDevice())
+              .onChange((isEnabled: boolean) => {
+                this.plugin.setAutoSummaryEnabledOnDevice(isEnabled);
               });
           });
         },

@@ -10,6 +10,8 @@ export const AUTO_SUMMARY_DELAY_MS = 24 * 60 * 60 * 1000;
 export const AUTO_SUMMARY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /** 점검할 때가 됐는지 확인하는 타이머 주기 (네트워크 요청 없음) */
 export const AUTO_SUMMARY_TIMER_MS = 60 * 60 * 1000;
+/** Obsidian을 켠 뒤 첫 점검까지 기다리는 시간. 다른 기기에서 만든 노트가 동기화될 시간을 준다 */
+export const AUTO_SUMMARY_STARTUP_DELAY_MS = 5 * 60 * 1000;
 
 /** 이 단계에 들어서면 모델을 호출해 비용이 발생한다 */
 const MODEL_STAGES: string[] = [SummaryStage.TRANSLATING, SummaryStage.SUMMARIZING];
@@ -19,6 +21,8 @@ export interface AutoSummarizerDependencies {
   fetchVideos(settings: PluginSettings): Promise<ChannelVideos[]>;
   createService(saveFolderPath: string): Pick<SummarizerService, "summarize">;
   markSummarized(videoId: string): Promise<void>;
+  /** 이 기기의 요약 기록이나 볼트의 요약 노트(다른 기기에서 만든 것 포함)가 있는지 */
+  isSummarized(videoId: string): boolean;
   /** 점검을 마친 시각을 저장한다. Obsidian을 다시 켜도 하루 한 번만 점검하기 위함 */
   markChecked(checkedAt: string): Promise<void>;
   notify(message: string): void;
@@ -28,9 +32,9 @@ export interface AutoSummarizerDependencies {
 export function selectAutoSummaryVideos(
   channelVideos: ChannelVideos[],
   settings: PluginSettings,
-  now: number
+  now: number,
+  isSummarized: (videoId: string) => boolean
 ): VideoItem[] {
-  const summarized = new Set(settings.summarizedVideoIds);
   return channelVideos.flatMap((group) => {
     const enabledSince = settings.monitoredChannels
       .find((channel) => channel.channelId === group.channelId)?.autoSummarizeSince;
@@ -40,7 +44,7 @@ export function selectAutoSummaryVideos(
       const publishedAt = Date.parse(video.publishedAt);
       return publishedAt >= enabledAt
         && now - publishedAt >= AUTO_SUMMARY_DELAY_MS
-        && !summarized.has(video.videoId);
+        && !isSummarized(video.videoId);
     });
   });
 }
@@ -68,9 +72,9 @@ export class AutoSummarizer {
     this.isRunning = true;
     try {
       const fetched = await this.deps.fetchVideos({ ...settings, monitoredChannels: channels });
-      for (const video of selectAutoSummaryVideos(fetched, settings, now)) {
-        // 점검 도중 사용자가 직접 요약한 영상은 건너뛴다.
-        if (this.modelFailures.has(video.videoId) || this.deps.getSettings().summarizedVideoIds.includes(video.videoId)) continue;
+      for (const video of selectAutoSummaryVideos(fetched, settings, now, (videoId) => this.deps.isSummarized(videoId))) {
+        // 점검 도중 사용자가 직접 요약했거나 다른 기기의 노트가 동기화된 영상은 건너뛴다.
+        if (this.modelFailures.has(video.videoId) || this.deps.isSummarized(video.videoId)) continue;
         await this.summarize(video, settings);
       }
       await this.deps.markChecked(new Date(now).toISOString());

@@ -7,27 +7,7 @@
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { NoteContent } from "../models/types";
 import { summaryLabels } from "./summaryLabels";
-import { extractVideoId } from "../utils/YouTubeUrlValidator";
-
-/** 요약 노트 프론트매터에 붙이는 태그 */
-const SUMMARY_NOTE_TAG = "youtube-summary";
-
-/**
- * 볼트에 요약 노트가 이미 있는 영상 ID.
- * 노트는 볼트와 함께 동기화되므로, 다른 PC에서 요약한 영상도 여기서 잡힌다.
- * shortcut: 호출할 때마다 볼트의 노트 캐시를 훑는다, 노트가 수만 개라 피드가 느려지면 결과를 캐시한다.
- */
-export function findSummarizedVideoIds(app: App): string[] {
-  const videoIds = new Set<string>();
-  for (const file of app.vault.getMarkdownFiles()) {
-    const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-    if (!frontmatter || typeof frontmatter.url !== "string") continue;
-    if (![frontmatter.tags].flat().includes(SUMMARY_NOTE_TAG)) continue;
-    const videoId = extractVideoId(frontmatter.url);
-    if (videoId) videoIds.add(videoId);
-  }
-  return [...videoIds];
-}
+import { SUMMARY_NOTE_TAG } from "./SummaryNoteIndex";
 
 /**
  * 파일명 최대 바이트 수 (제목 부분 기준)
