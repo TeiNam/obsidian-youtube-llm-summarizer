@@ -601,7 +601,8 @@ describe("SettingsTab", () => {
       expect(channelGroups.map((group) => group.heading)).toEqual(["테스트 채널 1", "테스트 채널 2"]);
       for (const group of channelGroups) {
         expect(group.items.map((item) => item.name)).toEqual([
-          tr.channelGroupLabel, tr.channelAutoSummaryLabel, tr.channelSaveFolderLabel, tr.removeChannelButton,
+          tr.channelGroupLabel, tr.channelAutoSummaryLabel, tr.channelSaveFolderLabel,
+          tr.channelSummaryLanguageLabel, tr.removeChannelButton,
         ]);
       }
     });
@@ -641,6 +642,19 @@ describe("SettingsTab", () => {
       await toggleByName.get(tr.autoSummaryDeviceLabel)!(false);
       expect(mockPlugin.setAutoSummaryEnabledOnDevice).toHaveBeenCalledWith(false);
       expect(mockPlugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("채널 요약 언어를 고르면 그 채널에만 저장하고, 기본값으로 돌리면 지운다", async () => {
+      settingsTab.update();
+      const before = mockPlugin.settings;
+      await dropdownByName.get(tr.channelSummaryLanguageLabel)!("en");
+      expect(mockPlugin.settings.monitoredChannels[0].summaryLanguage).toBe("en");
+      // 원래 설정 객체는 바꾸지 않는다.
+      expect(before.monitoredChannels[0].summaryLanguage).toBeUndefined();
+
+      await dropdownByName.get(tr.channelSummaryLanguageLabel)!("");
+      expect(mockPlugin.settings.monitoredChannels[0].summaryLanguage).toBeUndefined();
+      expect(mockPlugin.saveSettings).toHaveBeenCalledTimes(2);
     });
 
     it("채널 그룹 텍스트 입력 변경 시 group이 업데이트된다", async () => {

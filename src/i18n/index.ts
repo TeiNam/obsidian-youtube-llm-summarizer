@@ -175,6 +175,9 @@ export interface Translations {
   // 채널별 저장 폴더
   channelSaveFolderLabel: string;
   channelSaveFolderDesc: string;
+  channelSummaryLanguageLabel: string;
+  channelSummaryLanguageDesc: string;
+  channelSummaryLanguageDefault: string;
   channelSaveFolderDefault: string;
 
   // 채널당 영상 개수 설정
@@ -364,6 +367,9 @@ const en: Translations = {
   // 채널별 저장 폴더
   channelSaveFolderLabel: "Channel save folder",
   channelSaveFolderDesc: "Select a folder for this channel's summary notes (leave default to use common folder)",
+  channelSummaryLanguageLabel: "Channel summary language",
+  channelSummaryLanguageDesc: "Language of this channel's summary notes. Leave it on the default to use the summary language set above.",
+  channelSummaryLanguageDefault: "Default",
   channelSaveFolderDefault: "Use default folder",
 
   // 채널당 영상 개수 설정
@@ -553,6 +559,9 @@ const ko: Translations = {
   // 채널별 저장 폴더
   channelSaveFolderLabel: "채널별 저장 폴더",
   channelSaveFolderDesc: "이 채널의 요약 노트 저장 폴더를 선택하세요 (기본값이면 공통 폴더 사용)",
+  channelSummaryLanguageLabel: "채널 요약 언어",
+  channelSummaryLanguageDesc: "이 채널 영상을 요약할 언어입니다. 기본값이면 위에서 정한 요약 언어를 따릅니다.",
+  channelSummaryLanguageDefault: "기본값",
   channelSaveFolderDefault: "기본 폴더 사용",
 
   // 채널당 영상 개수 설정
@@ -742,6 +751,9 @@ const ja: Translations = {
   // 채널별 저장 폴더
   channelSaveFolderLabel: "チャンネル別の保存フォルダ",
   channelSaveFolderDesc: "このチャンネルの要約ノートの保存フォルダを選択してください（デフォルトのままなら共通フォルダを使用）",
+  channelSummaryLanguageLabel: "チャンネルの要約言語",
+  channelSummaryLanguageDesc: "このチャンネルの動画を要約する言語です。既定のままにすると上で設定した要約言語を使います。",
+  channelSummaryLanguageDefault: "既定",
   channelSaveFolderDefault: "デフォルトのフォルダを使用",
 
   // 채널당 영상 개수 설정

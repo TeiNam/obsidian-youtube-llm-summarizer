@@ -235,6 +235,8 @@ export interface MonitoredChannel {
   thumbnailUrl: string;
   /** 채널별 저장 폴더 경로 (미설정 시 공통 폴더 사용) */
   saveFolderPath?: string;
+  /** 채널별 요약 언어 (미설정 시 기본 요약 언어 사용) */
+  summaryLanguage?: SummaryLanguage;
   /** 그룹명 (미설정 시 그룹 없음으로 분류, 예: "주식", "스터디") */
   group?: string;
   /** 자동 요약을 켠 시각(ISO 8601). 값이 있으면 켜진 상태이고, 이 시각 이후 올라온 영상만 자동 요약한다 */
