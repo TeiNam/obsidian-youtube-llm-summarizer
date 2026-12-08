@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { ChannelVideos, PluginSettings, SummaryStage, VideoItem } from "../models/types";
 import { resolveChannelSaveFolderPath } from "../views/FeedView";
 import { getAiConfigurationError } from "./AiModelClient";
+import { InputTooLongError } from "./SummaryEngine";
 import type { SummarizerService } from "./SummarizerService";
 
 /** 업로드 후 자동 자막이 만들어지기를 기다리는 시간 */
@@ -12,6 +13,8 @@ export const AUTO_SUMMARY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const AUTO_SUMMARY_TIMER_MS = 60 * 60 * 1000;
 /** Obsidian을 켠 뒤 첫 점검까지 기다리는 시간. 다른 기기에서 만든 노트가 동기화될 시간을 준다 */
 export const AUTO_SUMMARY_STARTUP_DELAY_MS = 5 * 60 * 1000;
+/** 업로드 후 이만큼 지나도 요약하지 못하면 포기한다. 자막이 그때까지 없으면 앞으로도 없을 가능성이 크다 */
+export const AUTO_SUMMARY_GIVE_UP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** 이 단계에 들어서면 모델을 호출해 비용이 발생한다 */
 const MODEL_STAGES: string[] = [SummaryStage.TRANSLATING, SummaryStage.SUMMARIZING];
@@ -21,6 +24,8 @@ export interface AutoSummarizerDependencies {
   fetchVideos(settings: PluginSettings): Promise<ChannelVideos[]>;
   createService(saveFolderPath: string): Pick<SummarizerService, "summarize">;
   markSummarized(videoId: string): Promise<void>;
+  /** 자동 요약을 포기한 영상으로 저장한다. Obsidian을 다시 켜도 다시 시도하지 않기 위함 */
+  markFailed(videoId: string): Promise<void>;
   /** 이 기기의 요약 기록이나 볼트의 요약 노트(다른 기기에서 만든 것 포함)가 있는지 */
   isSummarized(videoId: string): boolean;
   /** 점검을 마친 시각을 저장한다. Obsidian을 다시 켜도 하루 한 번만 점검하기 위함 */
@@ -28,7 +33,7 @@ export interface AutoSummarizerDependencies {
   notify(message: string): void;
 }
 
-/** 자동 요약 대상: 자동 요약을 켠 뒤 올라왔고, 업로드 후 하루가 지났으며, 아직 요약하지 않은 영상 */
+/** 자동 요약 대상: 자동 요약을 켠 뒤 올라왔고, 업로드 후 하루가 지났으며, 아직 요약하지도 포기하지도 않은 영상 */
 export function selectAutoSummaryVideos(
   channelVideos: ChannelVideos[],
   settings: PluginSettings,
@@ -44,7 +49,8 @@ export function selectAutoSummaryVideos(
       const publishedAt = Date.parse(video.publishedAt);
       return publishedAt >= enabledAt
         && now - publishedAt >= AUTO_SUMMARY_DELAY_MS
-        && !isSummarized(video.videoId);
+        && !isSummarized(video.videoId)
+        && !settings.autoSummaryFailedVideoIds.includes(video.videoId);
     });
   });
 }
@@ -52,11 +58,6 @@ export function selectAutoSummaryVideos(
 /** 자동 요약을 켠 채널의 새 영상을 하루에 한 번 점검해 요약 노트로 만든다 */
 export class AutoSummarizer {
   private isRunning = false;
-  /**
-   * 모델 호출까지 간 뒤 실패한 영상. 다시 시도하면 비용이 또 들기 때문에 건너뛴다.
-   * shortcut: 메모리에만 두므로 Obsidian을 다시 켜면 다음 점검에서 한 번 더 시도한다, 반복 과금이 문제되면 설정에 저장한다.
-   */
-  private modelFailures = new Set<string>();
 
   constructor(private deps: AutoSummarizerDependencies) {}
 
@@ -74,8 +75,8 @@ export class AutoSummarizer {
       const fetched = await this.deps.fetchVideos({ ...settings, monitoredChannels: channels });
       for (const video of selectAutoSummaryVideos(fetched, settings, now, (videoId) => this.deps.isSummarized(videoId))) {
         // 점검 도중 사용자가 직접 요약했거나 다른 기기의 노트가 동기화된 영상은 건너뛴다.
-        if (this.modelFailures.has(video.videoId) || this.deps.isSummarized(video.videoId)) continue;
-        await this.summarize(video, settings);
+        if (this.deps.isSummarized(video.videoId)) continue;
+        await this.summarize(video, settings, now);
       }
       await this.deps.markChecked(new Date(now).toISOString());
     } finally {
@@ -83,7 +84,7 @@ export class AutoSummarizer {
     }
   }
 
-  private async summarize(video: VideoItem, settings: PluginSettings): Promise<void> {
+  private async summarize(video: VideoItem, settings: PluginSettings, now: number): Promise<void> {
     const tr = t(settings.language);
     let hasCalledModel = false;
     try {
@@ -102,9 +103,11 @@ export class AutoSummarizer {
       await this.deps.markSummarized(video.videoId);
       this.deps.notify(tr.noticeAutoSummarized(video.title));
     } catch (error) {
-      // 자막이 아직 없는 경우처럼 모델 호출 전 실패는 실패로 보지 않고 다음 날 점검 때 다시 시도한다.
-      if (!hasCalledModel) return;
-      this.modelFailures.add(video.videoId);
+      // 모델을 부른 뒤의 실패는 다시 하면 비용이 또 들고, 입력 초과는 다시 해도 같으므로 바로 포기한다.
+      // 자막이 아직 없거나 네트워크 오류 같은 나머지는 업로드 후 7일까지 알리지 않고 다음 날 점검 때 다시 시도한다.
+      const isPermanent = hasCalledModel || error instanceof InputTooLongError;
+      if (!isPermanent && now - Date.parse(video.publishedAt) < AUTO_SUMMARY_GIVE_UP_MS) return;
+      await this.deps.markFailed(video.videoId);
       const reason = error instanceof Error ? error.message : tr.feedSummaryError;
       this.deps.notify(tr.noticeAutoSummaryFailed(video.title, reason));
     }

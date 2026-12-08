@@ -15,6 +15,8 @@ Notable changes to this plugin. Versions match the release tags.
 - 자동 요약은 Obsidian을 켠 뒤 5분 기다렸다가 첫 점검을 합니다. 다른 기기에서 만든 요약 노트가 먼저 동기화될 시간을 둡니다.
 - The open subscription feed updates its summarized marks when auto summarize finishes or a summary note syncs from another device. Pressing **Summarize** on a video that was summarized in the meantime no longer creates a second note. The completed marker opens the summary note even when it was created on another device or before Obsidian restarted.
 - 열어 둔 구독 피드도 자동 요약이 끝나거나 다른 기기의 요약 노트가 동기화되면 완료 표시가 바로 바뀝니다. 그사이 요약된 영상의 **요약하기**를 눌러도 노트를 하나 더 만들지 않습니다. 완료 표시는 다른 기기에서 만들었거나 Obsidian을 다시 켜기 전에 만든 요약 노트도 엽니다.
+- Auto summarize no longer retries a failing video forever without telling you. A video that still cannot be summarized seven days after upload (for example a members-only video) gets one notice and is not tried again. Captions longer than the maximum input characters (for example a long live stream replay) and AI provider errors make it give up at once. Given-up videos are saved, so they are not retried after Obsidian restarts, and they are merged across devices like the summarized marks.
+- 자동 요약이 실패하는 영상을 알리지 않고 끝없이 다시 시도하지 않습니다. 업로드 후 7일이 지나도 요약하지 못한 영상(회원 전용 영상 등)은 알림을 한 번 띄우고 더 시도하지 않습니다. 자막이 최대 입력 글자 수를 넘거나(긴 라이브 다시보기 등) AI 제공자 오류가 나면 바로 포기합니다. 포기한 영상은 저장되어 Obsidian을 다시 켜도 다시 시도하지 않으며, 요약 완료 표시처럼 기기 사이에 합쳐집니다.
 
 ### Fixed
 

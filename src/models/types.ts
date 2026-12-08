@@ -106,6 +106,8 @@ export interface PluginSettings {
   videosPerChannel: number;
   /** 이미 요약 완료한 영상 ID 목록 (피드에서 "요약함" 표시 영구화) */
   summarizedVideoIds: string[];
+  /** 자동 요약을 포기한 영상 ID. 다시 시도하지 않는다 (피드에서 직접 요약할 수는 있다) */
+  autoSummaryFailedVideoIds: string[];
 }
 
 /**
@@ -202,6 +204,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   subscriptionSaveFolderPath: "YouTube Subscriptions",
   videosPerChannel: 6,
   summarizedVideoIds: [],
+  autoSummaryFailedVideoIds: [],
 };
 
 // ============================================================

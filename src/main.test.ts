@@ -211,7 +211,9 @@ describe("YouTubeSummarizerPlugin", () => {
     });
 
     it("동기화로 설정 파일이 바뀌면 다시 읽고, 이 PC와 다른 PC의 요약 완료 기록을 합쳐 저장한다", async () => {
-      const loadData = vi.spyOn(plugin, "loadData").mockResolvedValue({ summarizedVideoIds: ["local-video"] });
+      const loadData = vi.spyOn(plugin, "loadData").mockResolvedValue({
+        summarizedVideoIds: ["local-video"], autoSummaryFailedVideoIds: ["local-failed"],
+      });
       const saveData = vi.spyOn(plugin, "saveData");
       await plugin.loadSettings();
 
@@ -220,8 +222,11 @@ describe("YouTubeSummarizerPlugin", () => {
 
       expect(plugin.settings.videosPerChannel).toBe(3);
       expect(plugin.settings.summarizedVideoIds).toEqual(["other-pc-video", "local-video"]);
+      // 자동 요약을 포기한 기록도 잃지 않는다.
+      expect(plugin.settings.autoSummaryFailedVideoIds).toEqual(["local-failed"]);
       expect(vi.mocked(saveData).mock.calls.at(-1)![0]).toMatchObject({
         summarizedVideoIds: ["other-pc-video", "local-video"],
+        autoSummaryFailedVideoIds: ["local-failed"],
       });
     });
 
