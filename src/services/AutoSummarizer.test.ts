@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { t } from "../i18n";
 import { ChannelVideos, DEFAULT_SETTINGS, PluginSettings, SummaryStage, VideoItem } from "../models/types";
 import {
-  AUTO_SUMMARY_DELAY_MS, AUTO_SUMMARY_GIVE_UP_MS, AutoSummarizer, AutoSummarizerDependencies, selectAutoSummaryVideos,
+  AUTO_SUMMARY_DELAY_MS, AUTO_SUMMARY_GIVE_UP_MS, AutoSummarizer, AutoSummarizerDependencies, autoSummaryBlocker,
+  selectAutoSummaryVideos,
 } from "./AutoSummarizer";
 import { InputTooLongError } from "./SummaryEngine";
 
@@ -116,6 +117,9 @@ describe("AutoSummarizer", () => {
     nextDay();
     await auto.run();
     expect(deps.fetchVideos).toHaveBeenCalledTimes(2);
+    // 명령으로 지금 점검하면 하루를 기다리지 않는다.
+    await expect(auto.run(true)).resolves.toBe(true);
+    expect(deps.fetchVideos).toHaveBeenCalledTimes(3);
   });
 
   it("하루가 지나도 자막이 없으면 실패로 알리지 않고 다음 날 점검 때 다시 시도한다", async () => {
@@ -187,6 +191,14 @@ describe("AutoSummarizer", () => {
     await auto.run();
     expect(summarize).not.toHaveBeenCalled();
     expect(deps.markChecked).toHaveBeenCalledOnce();
+  });
+
+  it("돌릴 수 없는 이유를 사용자가 읽을 문구로 알려준다", () => {
+    const tr = t("ko");
+    expect(autoSummaryBlocker(SETTINGS)).toBeNull();
+    expect(autoSummaryBlocker({ ...SETTINGS, monitoredChannels: [channel("UC2")] })).toBe(tr.noticeAutoSummaryNoChannels);
+    expect(autoSummaryBlocker({ ...SETTINGS, youtubeDataApiKey: " " })).toBe(tr.infoFeedNeedsKey);
+    expect(autoSummaryBlocker({ ...SETTINGS, bedrockBearerToken: "" })).toEqual(expect.any(String));
   });
 
   it("자동 요약을 켠 채널이 없거나 요약할 수 없는 설정이면 아무 요청도 하지 않는다", async () => {

@@ -4,11 +4,12 @@
 // ============================================================
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { debounce, getLanguage } from "obsidian";
+import { debounce, getLanguage, Notice } from "obsidian";
 import YouTubeSummarizerPlugin from "./main";
 import { AutoSummarizer } from "./services/AutoSummarizer";
 import { DEFAULT_SETTINGS } from "./models/types";
-import { VIEW_TYPE_YOUTUBE_SUMMARIZER } from "./views/SidebarView";
+import { SidebarView, VIEW_TYPE_YOUTUBE_SUMMARIZER } from "./views/SidebarView";
+import { t } from "./i18n";
 
 // obsidian 모듈 모킹
 vi.mock("obsidian");
@@ -254,10 +255,9 @@ describe("YouTubeSummarizerPlugin", () => {
       await plugin.onload();
 
       // 리본을 숨겨도 열 수 있도록 플러그인 ID 접두사와 기본 단축키 없는 명령을 등록한다.
-      expect(addCommandSpy).toHaveBeenCalledOnce();
-      const command = addCommandSpy.mock.calls[0][0];
-      expect(command.id).toBe("open-sidebar");
-      expect(command.hotkeys).toBeUndefined();
+      const commands = addCommandSpy.mock.calls.map(([command]) => command);
+      expect(commands.map((command) => command.id)).toEqual(["open-sidebar", "summarize-link", "check-auto-summary-now"]);
+      expect(commands.every((command) => command.hotkeys === undefined)).toBe(true);
 
       // 자동 요약: 다른 기기의 노트가 동기화될 시간을 두고 시작 5분 뒤, 이후 1시간마다 하루 한 번의 점검 때가 됐는지 확인한다.
       expect(plugin.app.workspace.onLayoutReady).toHaveBeenCalledOnce();
@@ -283,7 +283,7 @@ describe("YouTubeSummarizerPlugin", () => {
 
   describe("이 기기에서 자동 요약 실행", () => {
     it("정한 적이 없으면 켜져 있고, 끄면 동기화되지 않는 기기별 저장소에 기록해 점검하지 않는다", async () => {
-      const run = vi.spyOn(AutoSummarizer.prototype, "run").mockResolvedValue();
+      const run = vi.spyOn(AutoSummarizer.prototype, "run").mockResolvedValue(true);
       vi.spyOn(plugin, "loadData").mockResolvedValue(null);
       await plugin.onload();
       const check = vi.mocked(window.setInterval).mock.calls[0][0] as () => void;
@@ -297,6 +297,78 @@ describe("YouTubeSummarizerPlugin", () => {
       expect(plugin.isAutoSummaryEnabledOnDevice()).toBe(false);
       check();
       expect(run).toHaveBeenCalledOnce();
+      run.mockRestore();
+    });
+  });
+
+  describe("명령", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** onload가 등록한 명령의 콜백 */
+    async function loadCommands() {
+      vi.spyOn(plugin, "loadData").mockResolvedValue(null);
+      const addCommand = vi.spyOn(plugin, "addCommand");
+      await plugin.onload();
+      return (id: string) => addCommand.mock.calls.find(([command]) => command.id === id)![0].callback!;
+    }
+
+    it("선택 영역 → 현재 노트 → 클립보드 순으로 처음 찾은 유튜브 링크를 사이드바에서 요약한다", async () => {
+      const command = await loadCommands();
+      const summarizeUrl = vi.fn();
+      const view = Object.assign(Object.create(SidebarView.prototype) as SidebarView, { summarizeUrl });
+      plugin.app.workspace.getLeavesOfType = vi.fn().mockReturnValue([{ view }]);
+      const readText = vi.fn().mockResolvedValue("클립보드 https://youtu.be/aaaaaaaaaaa");
+      vi.stubGlobal("navigator", { clipboard: { readText } });
+      plugin.app.workspace.getActiveFile = vi.fn().mockReturnValue({ path: "메모.md" });
+      plugin.app.vault.cachedRead = vi.fn().mockResolvedValue("노트 [영상](https://www.youtube.com/watch?v=bbbbbbbbbbb)");
+      plugin.app.workspace.activeEditor = { editor: { getSelection: () => "선택 https://youtu.be/dQw4w9WgXcQ." } } as never;
+
+      command("summarize-link")();
+      // 문장 끝의 마침표는 주소에서 뗀다.
+      await vi.waitFor(() => expect(summarizeUrl).toHaveBeenCalledWith("https://youtu.be/dQw4w9WgXcQ"));
+
+      plugin.app.workspace.activeEditor = { editor: { getSelection: () => "" } } as never;
+      command("summarize-link")();
+      await vi.waitFor(() => expect(summarizeUrl).toHaveBeenLastCalledWith("https://www.youtube.com/watch?v=bbbbbbbbbbb"));
+      expect(readText).not.toHaveBeenCalled();
+
+      plugin.app.workspace.getActiveFile = vi.fn().mockReturnValue(null);
+      command("summarize-link")();
+      await vi.waitFor(() => expect(summarizeUrl).toHaveBeenLastCalledWith("https://youtu.be/aaaaaaaaaaa"));
+    });
+
+    it("유튜브 링크를 찾지 못하면 알리고 사이드바를 열지 않는다", async () => {
+      const command = await loadCommands();
+      // 클립보드를 읽을 권한이 없어도 멈추지 않는다.
+      vi.stubGlobal("navigator", { clipboard: { readText: vi.fn().mockRejectedValue(new Error("denied")) } });
+      plugin.app.workspace.getActiveFile = vi.fn().mockReturnValue(null);
+
+      command("summarize-link")();
+      await vi.waitFor(() => expect(Notice).toHaveBeenCalledWith(t(plugin.settings.language).noticeNoYouTubeLink));
+      expect(plugin.app.workspace.revealLeaf).not.toHaveBeenCalled();
+    });
+
+    it("자동 요약 지금 점검: 돌릴 수 없으면 이유를 알리고, 아니면 하루 간격을 기다리지 않고 점검한다", async () => {
+      const run = vi.spyOn(AutoSummarizer.prototype, "run").mockResolvedValue(true);
+      const command = await loadCommands();
+      const tr = t(plugin.settings.language);
+
+      command("check-auto-summary-now")();
+      await vi.waitFor(() => expect(Notice).toHaveBeenCalledWith(tr.noticeAutoSummaryNoChannels));
+      expect(run).not.toHaveBeenCalled();
+
+      plugin.settings = {
+        ...plugin.settings,
+        youtubeDataApiKey: "data-key",
+        bedrockBearerToken: "token",
+        autoSummaryPendingCount: 2,
+        monitoredChannels: [{ channelId: "UC1", channelTitle: "UC1", thumbnailUrl: "", autoSummarizeSince: "2026-12-01T00:00:00Z" }],
+      };
+      command("check-auto-summary-now")();
+      await vi.waitFor(() => expect(Notice).toHaveBeenCalledWith(tr.noticeAutoSummaryChecked(2)));
+      expect(run).toHaveBeenCalledWith(true);
       run.mockRestore();
     });
   });

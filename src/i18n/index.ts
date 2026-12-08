@@ -45,6 +45,14 @@ export interface Translations {
   noticeBearerFallback: string;
   openNoteLink: string;
   commandOpenSidebar: string;
+  commandSummarizeLink: string;
+  commandCheckAutoSummary: string;
+  noticeNoYouTubeLink: string;
+  noticeSummaryBusy: string;
+  noticeAutoSummaryNoChannels: string;
+  noticeAutoSummaryChecking: string;
+  noticeAutoSummaryChecked: (pendingCount: number) => string;
+  noticeAutoSummaryRunning: string;
   infoProviderLabel: string;
   infoModelLabel: string;
   infoNotSet: string;
@@ -230,6 +238,14 @@ const en: Translations = {
   noticeBearerFallback: "Could not load AWS profile credentials. Using the Bedrock Bearer token instead.",
   openNoteLink: "Open note",
   commandOpenSidebar: "Open sidebar",
+  commandSummarizeLink: "Summarize YouTube link in selection, note, or clipboard",
+  commandCheckAutoSummary: "Check auto summarize channels now",
+  noticeNoYouTubeLink: "No YouTube link in the selection, the current note, or the clipboard.",
+  noticeSummaryBusy: "A summary is already in progress.",
+  noticeAutoSummaryNoChannels: "No channel has auto summarize on.",
+  noticeAutoSummaryChecking: "Checking auto summarize channels…",
+  noticeAutoSummaryChecked: (pendingCount) => `Auto summarize check done. Waiting videos: ${pendingCount}`,
+  noticeAutoSummaryRunning: "An auto summarize check is already running.",
   infoProviderLabel: "AI provider",
   infoModelLabel: "Model",
   infoNotSet: "Not set",
@@ -411,6 +427,14 @@ const ko: Translations = {
   noticeBearerFallback: "AWS 프로필 자격 증명을 불러오지 못해 Bedrock Bearer 토큰으로 진행합니다.",
   openNoteLink: "노트 열기",
   commandOpenSidebar: "사이드바 열기",
+  commandSummarizeLink: "선택 영역·현재 노트·클립보드의 유튜브 링크 요약",
+  commandCheckAutoSummary: "자동 요약 채널 지금 점검",
+  noticeNoYouTubeLink: "선택 영역, 현재 노트, 클립보드에 유튜브 링크가 없습니다.",
+  noticeSummaryBusy: "이미 요약하는 중입니다.",
+  noticeAutoSummaryNoChannels: "자동 요약을 켠 채널이 없습니다.",
+  noticeAutoSummaryChecking: "자동 요약 채널을 점검하는 중…",
+  noticeAutoSummaryChecked: (pendingCount) => `자동 요약 점검 완료. 대기 중인 영상: ${pendingCount}개`,
+  noticeAutoSummaryRunning: "자동 요약 점검이 이미 진행 중입니다.",
   infoProviderLabel: "AI 제공자",
   infoModelLabel: "모델",
   infoNotSet: "미설정",
@@ -592,6 +616,14 @@ const ja: Translations = {
   noticeBearerFallback: "AWSプロファイルの認証情報を読み込めなかったため、Bedrock Bearerトークンで続行します。",
   openNoteLink: "ノートを開く",
   commandOpenSidebar: "サイドバーを開く",
+  commandSummarizeLink: "選択範囲・現在のノート・クリップボードのYouTubeリンクを要約",
+  commandCheckAutoSummary: "自動要約のチャンネルを今すぐ確認",
+  noticeNoYouTubeLink: "選択範囲、現在のノート、クリップボードにYouTubeリンクがありません。",
+  noticeSummaryBusy: "すでに要約中です。",
+  noticeAutoSummaryNoChannels: "自動要約をオンにしたチャンネルがありません。",
+  noticeAutoSummaryChecking: "自動要約のチャンネルを確認しています…",
+  noticeAutoSummaryChecked: (pendingCount) => `自動要約の確認が完了しました。待機中の動画: ${pendingCount}件`,
+  noticeAutoSummaryRunning: "自動要約の確認はすでに実行中です。",
   infoProviderLabel: "AIプロバイダー",
   infoModelLabel: "モデル",
   infoNotSet: "未設定",
