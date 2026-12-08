@@ -52,7 +52,7 @@ function createPipeline(captionLanguage = "ko") {
     captionsByLanguage: {} as Record<string, string>,
     player: {
       playabilityStatus: { status: "OK" },
-      videoDetails: { title: "테스트 영상", lengthSeconds: "60" },
+      videoDetails: { title: "테스트 영상", author: "테스트 채널", lengthSeconds: "60" },
       microformat: { playerMicroformatRenderer: { uploadDate: "2026-09-01" } },
       captions: { playerCaptionsTracklistRenderer: { audioTracks: [{ defaultCaptionTrackIndex: 0 }], captionTracks: [
         { baseUrl: `https://www.youtube.com/api/timedtext?v=test&fmt=srv3&lang=${captionLanguage}`, languageCode: captionLanguage, kind: "asr" },
@@ -101,6 +101,8 @@ describe("로컬 자막 요약", () => {
     expect(save).toHaveBeenCalledOnce();
     const markdown = save.mock.calls[0][1];
     expect(markdown).toContain("🏷️ 장르: LECTURE");
+    // Dataview 등으로 모아 볼 수 있게 채널명·업로드 날짜·장르를 프론트매터에도 쓴다.
+    expect(markdown).toContain('channel: "테스트 채널"\npublished: 2026-09-01\ngenre: LECTURE\n---');
     expect(markdown).toContain('"인용"과 C:\\notes');
     expect(markdown).toContain("- 첫째 인사이트. 근거가 이어진다.");
     expect(markdown).toContain("2026. 하반기에는 공급이 늘어난다.");
@@ -189,6 +191,16 @@ describe("로컬 자막 요약", () => {
     expect(transcript.language).toBe("en");
     expect(transcript.text).toBe(TEXT.trim());
     expect(p.request).toHaveBeenCalledTimes(4);
+  });
+
+  it("직접 붙인 자막을 쓸 때는 시청 페이지의 메타데이터에서 채널명을 읽는다", async () => {
+    const p = createPipeline();
+    p.request.mockImplementationOnce(async () => ({
+      status: 200, json: null,
+      text: '<meta property="og:title" content="영상 제목"><span itemprop="author"><link itemprop="name" content=" 페이지 채널 "></span>',
+    }));
+    const transcript = await p.captions.getTranscript(VIDEO_ID, "ko", "직접 붙인 자막");
+    expect(transcript).toMatchObject({ title: "영상 제목", channel: "페이지 채널", text: "직접 붙인 자막" });
   });
 
   it("선호·기본 자막이 불완전하면 나머지 수동 자막으로 한국어 요약을 완료한다", async () => {

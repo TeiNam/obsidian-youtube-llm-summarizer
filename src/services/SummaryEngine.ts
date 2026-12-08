@@ -37,7 +37,7 @@ export function parseSummary(
   text: string,
   language: SummaryLanguage = "ko",
   uiLanguage: Language = "ko"
-): Pick<NoteContent, "summary" | "keyPoints"> {
+): Pick<NoteContent, "summary" | "keyPoints" | "genre"> {
   const parts = text.replace(/\r\n?/g, "\n").split(/^===[ \t]*([A-Z_]+)[ \t]*===[ \t]*$/m);
   const sections: Record<string, string> = {};
   for (let i = 1; i + 1 < parts.length; i += 2) sections[parts[i]] = parts[i + 1].trim();
@@ -63,7 +63,7 @@ export function parseSummary(
     else if (items.length && items[items.length - 1]) items[items.length - 1] += ` ${line}`;
     else items.push(line);
   }
-  return { summary: summary.join("\n"), keyPoints: items.filter(Boolean) };
+  return { summary: summary.join("\n"), keyPoints: items.filter(Boolean), genre };
 }
 
 /** 자막이나 번역이 최대 입력 글자 수를 넘었다. 다시 시도해도 같은 결과다 (긴 라이브 다시보기 등) */
@@ -82,7 +82,7 @@ export class SummaryEngine {
     targetLanguage: SummaryLanguage,
     onProgress: ProgressCallback,
     sourceLanguage?: string
-  ): Promise<Pick<NoteContent, "summary" | "keyPoints">> {
+  ): Promise<Pick<NoteContent, "summary" | "keyPoints" | "genre">> {
     this.checkLength(text);
     const korean = targetLanguage === "ko";
     const languageName = SUMMARY_LANGUAGES.find((entry) => entry.code === targetLanguage)?.english ?? "Korean";

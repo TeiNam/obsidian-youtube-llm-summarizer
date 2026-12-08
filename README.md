@@ -34,7 +34,7 @@ It works without a separate summary server, Python, yt-dlp, audio downloads, or 
 - Sidebar status panel: current AI provider and model, feed status, group and channel counts, and the channel list
 - API keys kept in Obsidian's secret storage instead of the plugin data file; settings are searchable from Obsidian's settings search
 - Connection test in settings to verify authentication and the model (Bedrock reports which authentication was actually used)
-- `YY-MM-DD Video title.md` file names, upload date, embedded video, and YAML frontmatter
+- `YY-MM-DD Video title.md` file names, upload date, embedded video, and YAML frontmatter with the tag, summary date, URL, channel name, upload date (`published`), and genre, so you can collect notes by channel or genre with search or Dataview
 
 ## Installation
 

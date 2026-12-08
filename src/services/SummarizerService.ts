@@ -39,7 +39,7 @@ export class SummarizerService {
       const result = await engine.summarize(video.text, targetLanguage, onProgress, video.language);
       onProgress(SummaryStage.CREATING_NOTE);
       const file = await this.noteCreator.createNote(
-        { videoTitle: video.title, videoUrl, language: targetLanguage, ...result },
+        { videoTitle: video.title, videoUrl, channel: video.channel, language: targetLanguage, ...result },
         video.uploadDate || uploadDate
       );
       onProgress(SummaryStage.COMPLETE);

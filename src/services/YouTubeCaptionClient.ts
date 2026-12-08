@@ -11,7 +11,7 @@ interface CaptionTrack {
 
 interface PlayerResponse {
   playabilityStatus?: { status?: string };
-  videoDetails?: { title?: string; lengthSeconds?: string; isLive?: boolean };
+  videoDetails?: { title?: string; author?: string; lengthSeconds?: string; isLive?: boolean };
   microformat?: { playerMicroformatRenderer?: { uploadDate?: string; publishDate?: string } };
   captions?: { playerCaptionsTracklistRenderer?: {
     captionTracks?: CaptionTrack[];
@@ -58,6 +58,7 @@ export class YouTubeCaptionClient {
 
     const metadata = {
       title: page.querySelector('meta[property="og:title"]')?.getAttribute("content") || videoId,
+      channel: page.querySelector('[itemprop="author"] [itemprop="name"]')?.getAttribute("content")?.trim() || undefined,
       uploadDate: this.date(page.querySelector('meta[itemprop="datePublished"]')?.getAttribute("content")),
     };
     if (manual) return { ...metadata, text: manual };
@@ -122,6 +123,7 @@ export class YouTubeCaptionClient {
       const microformat = player.microformat?.playerMicroformatRenderer;
       return {
         title: player.videoDetails?.title || metadata.title,
+        channel: player.videoDetails?.author?.trim() || metadata.channel,
         uploadDate: this.date(microformat?.uploadDate || microformat?.publishDate) || metadata.uploadDate,
         text,
         language: track.languageCode,
