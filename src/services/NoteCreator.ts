@@ -70,6 +70,12 @@ export function sanitizeFileName(title: string): string {
   return truncated.length > 0 ? truncated : "Untitled";
 }
 
+/** "YYYY-MM-DD..." 형식(ISO 8601)의 앞 날짜 부분. 형식이 아니면 undefined */
+function toIsoDate(uploadDate?: string): string | undefined {
+  const date = uploadDate?.slice(0, 10);
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
+}
+
 /**
  * 마크다운 노트 생성 서비스 클래스
  * 유튜브 영상 요약 내용을 옵시디언 마크다운 노트로 변환하고 저장
@@ -120,13 +126,16 @@ export class NoteCreator {
   generateMarkdown(content: NoteContent): string {
     const today = this.getLocalDateString(); // 시스템 로컬 시간 기준 YYYY-MM-DD
 
-    // YAML 프론트매터 생성
+    // YAML 프론트매터 생성. 채널명은 외부 값이라 콜론·따옴표가 있어도 깨지지 않게 JSON 문자열(YAML 큰따옴표)로 쓴다.
     const frontmatter = [
       "---",
       "tags:",
       `  - ${SUMMARY_NOTE_TAG}`,
       `date: ${today}`,
       `url: ${content.videoUrl}`,
+      ...(content.channel ? [`channel: ${JSON.stringify(content.channel)}`] : []),
+      ...(content.published ? [`published: ${content.published}`] : []),
+      ...(content.genre ? [`genre: ${content.genre}`] : []),
       "---",
     ].join("\n");
 
@@ -216,10 +225,8 @@ export class NoteCreator {
    * @param uploadDate - ISO 8601 형식의 업로드 날짜 (예: "2024-06-15T10:30:00Z")
    */
   private toDatePrefix(uploadDate?: string): string | null {
-    if (!uploadDate) return null;
     // "YYYY-MM-DD..." → "YY-MM-DD"
-    const prefix = uploadDate.slice(2, 10);
-    return /^\d{2}-\d{2}-\d{2}$/.test(prefix) ? prefix : null;
+    return toIsoDate(uploadDate)?.slice(2) ?? null;
   }
 
   /**
@@ -241,7 +248,7 @@ export class NoteCreator {
     const filePath = normalizePath(`${this.savePath}/${datePrefix} ${safeName}.md`);
 
     // 마크다운 콘텐츠 생성
-    const markdown = this.generateMarkdown(content);
+    const markdown = this.generateMarkdown({ ...content, published: toIsoDate(uploadDate) });
 
     // Vault API로 파일 생성
     const file = await this.app.vault.create(filePath, markdown);

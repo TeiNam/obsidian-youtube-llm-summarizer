@@ -135,6 +135,12 @@ export interface NoteContent {
   videoTitle: string;
   /** 원본 유튜브 URL */
   videoUrl: string;
+  /** 채널명 (가져오지 못하면 없음) */
+  channel?: string;
+  /** 업로드 날짜 YYYY-MM-DD (가져오지 못하면 없음) */
+  published?: string;
+  /** 모델이 판별한 장르 (NEWS, LECTURE, TECH, BUSINESS, FINANCE, OTHER) */
+  genre?: string;
   /** AI 생성 요약 내용 (마크다운) */
   summary: string;
   /** 핵심 인사이트 배열 */
@@ -167,6 +173,8 @@ export type ProgressCallback = (stage: string) => void;
 
 export interface VideoTranscript {
   title: string;
+  /** 채널명 */
+  channel?: string;
   uploadDate?: string;
   text: string;
   language?: string;

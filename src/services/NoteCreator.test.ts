@@ -46,6 +46,18 @@ describe("NoteCreator.generateMarkdown", () => {
     expect(markdown).toContain("이 영상은 TypeScript의 기초 문법과 타입 시스템을 설명합니다.");
   });
 
+  it("채널명·업로드 날짜·장르가 있으면 프론트매터에 넣고, 채널명은 콜론·따옴표가 있어도 YAML이 깨지지 않게 쓴다", () => {
+    const markdown = noteCreator.generateMarkdown({
+      ...normalContent, channel: 'Lab: "AI" #1', published: "2026-12-01", genre: "LECTURE",
+    });
+    const frontmatter = markdown.match(/^---\n([\s\S]*?)\n---/)![1];
+    expect(frontmatter).toContain('channel: "Lab: \\"AI\\" #1"');
+    expect(frontmatter).toContain("published: 2026-12-01");
+    expect(frontmatter).toContain("genre: LECTURE");
+    // 없는 값은 빈 키로 남기지 않는다.
+    expect(noteCreator.generateMarkdown(normalContent)).not.toMatch(/^(channel|published|genre):/m);
+  });
+
   it("YAML 프론트매터에 tags, date, url이 포함된다", () => {
     const markdown = noteCreator.generateMarkdown(normalContent);
     const frontmatterMatch = markdown.match(/^---\n([\s\S]*?)\n---/);
