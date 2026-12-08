@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { t } from "../i18n";
 import { ChannelVideos, DEFAULT_SETTINGS, PluginSettings, SummaryStage, VideoItem } from "../models/types";
-import { AUTO_SUMMARY_DELAY_MS, AutoSummarizer, AutoSummarizerDependencies, selectAutoSummaryVideos } from "./AutoSummarizer";
+import {
+  AUTO_SUMMARY_DELAY_MS, AUTO_SUMMARY_GIVE_UP_MS, AutoSummarizer, AutoSummarizerDependencies, selectAutoSummaryVideos,
+} from "./AutoSummarizer";
+import { InputTooLongError } from "./SummaryEngine";
 
 const NOW = Date.parse("2026-11-20T00:00:00Z");
 const ENABLED_AT = "2026-11-10T00:00:00Z";
@@ -20,10 +23,11 @@ const SETTINGS: PluginSettings = {
   subscriptionSaveFolderPath: "구독",
   monitoredChannels: [{ ...channel("UC1", ENABLED_AT), saveFolderPath: "채널폴더" }, channel("UC2")],
   summarizedVideoIds: ["done"],
+  autoSummaryFailedVideoIds: ["gave-up"],
 };
 
 describe("selectAutoSummaryVideos", () => {
-  it("자동 요약을 켠 뒤 올라와 하루가 지났고 아직 요약하지 않은 영상만 고른다", () => {
+  it("자동 요약을 켠 뒤 올라와 하루가 지났고 아직 요약하지도 포기하지도 않은 영상만 고른다", () => {
     const picked = selectAutoSummaryVideos([
       feed("UC1", [
         video("ready", hoursAgo(25)),
@@ -31,6 +35,7 @@ describe("selectAutoSummaryVideos", () => {
         video("too-new", hoursAgo(23)),
         video("before-enable", "2026-11-09T23:59:59Z"),
         video("done", hoursAgo(48)),
+        video("gave-up", hoursAgo(48)),
         video("bad-date", "날짜 아님"),
       ]),
       feed("UC2", [video("toggle-off", hoursAgo(48), "UC2")]),
@@ -42,15 +47,26 @@ describe("selectAutoSummaryVideos", () => {
 describe("AutoSummarizer", () => {
   type Summarize = AutoSummarizerDependencies["createService"] extends (path: string) => { summarize: infer Fn } ? Fn : never;
 
+  // 업로드 후 7일 기한을 재려고 현재 시각만 고정한다.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   /** syncedNotes: 다른 기기에서 만들어 동기화된 요약 노트의 영상 ID (이 기기의 기록에는 없다) */
   function setup(summarize: unknown, settings: PluginSettings = SETTINGS, syncedNotes: string[] = []) {
     let current = settings;
     const deps = {
       getSettings: () => current,
-      fetchVideos: vi.fn(async (_settings: PluginSettings) => [feed("UC1", [video("ready", "2026-11-11T00:00:00Z")])]),
+      fetchVideos: vi.fn(async (_settings: PluginSettings) => [feed("UC1", [video("ready", hoursAgo(48))])]),
       createService: vi.fn((_saveFolderPath: string) => ({ summarize: summarize as Summarize })),
       markSummarized: vi.fn(async (videoId: string) => {
         current = { ...current, summarizedVideoIds: [...current.summarizedVideoIds, videoId] };
+      }),
+      markFailed: vi.fn(async (videoId: string) => {
+        current = { ...current, autoSummaryFailedVideoIds: [...current.autoSummaryFailedVideoIds, videoId] };
       }),
       isSummarized: (videoId: string) => current.summarizedVideoIds.includes(videoId) || syncedNotes.includes(videoId),
       markChecked: vi.fn(async (checkedAt: string) => {
@@ -73,7 +89,7 @@ describe("AutoSummarizer", () => {
     expect(deps.fetchVideos.mock.calls[0][0].monitoredChannels.map((item) => item.channelId)).toEqual(["UC1"]);
     expect(deps.createService).toHaveBeenCalledWith("채널폴더");
     expect(summarize).toHaveBeenCalledWith(
-      "https://www.youtube.com/watch?v=ready", "ko", expect.any(Function), undefined, "2026-11-11T00:00:00Z"
+      "https://www.youtube.com/watch?v=ready", "ko", expect.any(Function), undefined, hoursAgo(48)
     );
     expect(deps.markSummarized).toHaveBeenCalledWith("ready");
     expect(deps.notify).toHaveBeenCalledWith(t("ko").noticeAutoSummarized("제목 ready"));
@@ -106,6 +122,36 @@ describe("AutoSummarizer", () => {
     expect(deps.markSummarized).toHaveBeenCalledWith("ready");
   });
 
+  it("업로드 후 7일이 지나도 요약하지 못하면 한 번 알리고 포기한다 (회원 전용 영상 등)", async () => {
+    const summarize = vi.fn().mockRejectedValue(new Error("자막 없음"));
+    const { deps, auto, nextDay } = setup(summarize);
+    await auto.run();
+    expect(deps.notify).not.toHaveBeenCalled();
+
+    // 업로드(이틀 전)로부터 7일이 되는 날의 점검
+    vi.setSystemTime(NOW + AUTO_SUMMARY_GIVE_UP_MS - 2 * AUTO_SUMMARY_DELAY_MS);
+    nextDay();
+    await auto.run();
+    expect(deps.markFailed).toHaveBeenCalledExactlyOnceWith("ready");
+    expect(deps.notify).toHaveBeenCalledExactlyOnceWith(t("ko").noticeAutoSummaryFailed("제목 ready", "자막 없음"));
+
+    // Obsidian을 다시 켜도(새 인스턴스) 다시 시도하지 않는다.
+    nextDay();
+    await new AutoSummarizer(deps).run();
+    expect(summarize).toHaveBeenCalledTimes(2);
+  });
+
+  it("자막이 최대 입력 글자 수를 넘으면(긴 라이브 다시보기 등) 기다리지 않고 바로 알리고 포기한다", async () => {
+    const summarize = vi.fn().mockRejectedValue(new InputTooLongError("입력이 너무 김"));
+    const { deps, auto, nextDay } = setup(summarize);
+    await auto.run();
+    expect(deps.markFailed).toHaveBeenCalledExactlyOnceWith("ready");
+    expect(deps.notify).toHaveBeenCalledExactlyOnceWith(t("ko").noticeAutoSummaryFailed("제목 ready", "입력이 너무 김"));
+    nextDay();
+    await auto.run();
+    expect(summarize).toHaveBeenCalledOnce();
+  });
+
   it("모델 호출까지 간 뒤 실패한 영상은 알리고, 비용이 반복되지 않게 다시 시도하지 않는다", async () => {
     const summarize = vi.fn(async (_url: string, _language: string, onProgress: (stage: string) => void) => {
       onProgress(SummaryStage.SUMMARIZING);
@@ -115,7 +161,11 @@ describe("AutoSummarizer", () => {
     await auto.run();
     nextDay();
     await auto.run();
+    // Obsidian을 다시 켜도(새 인스턴스) 다시 시도하지 않는다.
+    nextDay();
+    await new AutoSummarizer(deps).run();
     expect(summarize).toHaveBeenCalledOnce();
+    expect(deps.markFailed).toHaveBeenCalledExactlyOnceWith("ready");
     expect(deps.notify).toHaveBeenCalledExactlyOnceWith(t("ko").noticeAutoSummaryFailed("제목 ready", "응답 잘림"));
   });
 

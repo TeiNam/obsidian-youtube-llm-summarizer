@@ -4,7 +4,7 @@ import { PluginSettings, SummaryLanguage, SummaryStage, ProgressCallback } from 
 import { validateYouTubeUrl } from "../utils/YouTubeUrlValidator";
 import { AiModelClient, getAiConfigurationError } from "./AiModelClient";
 import { NoteCreator } from "./NoteCreator";
-import { SummaryEngine } from "./SummaryEngine";
+import { InputTooLongError, SummaryEngine } from "./SummaryEngine";
 import { YouTubeCaptionClient } from "./YouTubeCaptionClient";
 
 /** 자막 수집 → 필요한 경우 번역 → 장르별 요약 → 노트 저장. */
@@ -30,7 +30,7 @@ export class SummarizerService {
     if (error) throw new Error(error);
     const transcript = manualTranscript?.trim() || undefined;
     if (transcript && transcript.length > this.settings.maxInputChars) {
-      throw new Error(t(this.settings.language).errorInputTooLong);
+      throw new InputTooLongError(t(this.settings.language).errorInputTooLong);
     }
     try {
       onProgress(SummaryStage.EXTRACTING);

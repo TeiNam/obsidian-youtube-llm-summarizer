@@ -360,7 +360,8 @@ const en: Translations = {
   channelAutoSummaryLabel: "Auto summarize",
   channelAutoSummaryDesc: "Checks this channel once a day and summarizes new videos into notes once a day has passed since upload, giving YouTube time to generate captions. A video whose captions are still missing is tried again the next day. Only regular videos uploaded after you turn this on are included. Runs while Obsidian is open and uses your AI provider.",
   noticeAutoSummarized: (title) => `Auto summary created: ${title}`,
-  noticeAutoSummaryFailed: (title, reason) => `Auto summary failed: ${title}\n${reason}`,
+  noticeAutoSummaryFailed: (title, reason) =>
+    `Auto summary failed: ${title}\n${reason}\nIt will not be retried automatically. Summarize it from the feed to try again.`,
   autoSummaryDeviceLabel: "Run auto summarize on this device",
   autoSummaryDeviceDesc: "Whether this device checks the channels that have auto summarize on. If you use the same vault on several devices, keep this on for only one of them so the same video is not summarized twice. Saved separately on each device and not synced.",
 };
@@ -531,7 +532,8 @@ const ko: Translations = {
   channelAutoSummaryLabel: "자동 요약",
   channelAutoSummaryDesc: "하루에 한 번 이 채널을 점검해, 업로드 후 하루가 지난(자막이 만들어질 시간을 둔) 새 영상을 자동으로 요약해 노트로 만듭니다. 자막이 아직 없으면 다음 날 다시 시도합니다. 이 설정을 켠 뒤에 올라온 일반 영상만 대상입니다. Obsidian이 열려 있는 동안 동작하며 AI 제공자 요금이 발생합니다.",
   noticeAutoSummarized: (title) => `자동 요약 완료: ${title}`,
-  noticeAutoSummaryFailed: (title, reason) => `자동 요약 실패: ${title}\n${reason}`,
+  noticeAutoSummaryFailed: (title, reason) =>
+    `자동 요약 실패: ${title}\n${reason}\n자동으로 다시 시도하지 않습니다. 피드에서 직접 요약할 수 있습니다.`,
   autoSummaryDeviceLabel: "이 기기에서 자동 요약 실행",
   autoSummaryDeviceDesc: "자동 요약을 켠 채널의 점검을 이 기기에서 할지 정합니다. 여러 기기에서 같은 볼트를 쓴다면 같은 영상을 두 번 요약하지 않도록 한 기기에서만 켜 두세요. 기기마다 따로 저장되며 동기화되지 않습니다.",
 };
@@ -702,7 +704,8 @@ const ja: Translations = {
   channelAutoSummaryLabel: "自動要約",
   channelAutoSummaryDesc: "1日に1回このチャンネルを確認し、アップロードから1日経過した（字幕が生成されるのを待った）新しい動画を自動で要約してノートを作成します。字幕がまだない場合は翌日に再試行します。この設定をオンにした後に公開された通常の動画のみが対象です。Obsidianを開いている間に動作し、AIプロバイダーの料金が発生します。",
   noticeAutoSummarized: (title) => `自動要約が完了しました: ${title}`,
-  noticeAutoSummaryFailed: (title, reason) => `自動要約に失敗しました: ${title}\n${reason}`,
+  noticeAutoSummaryFailed: (title, reason) =>
+    `自動要約に失敗しました: ${title}\n${reason}\n自動では再試行しません。フィードから手動で要約できます。`,
   autoSummaryDeviceLabel: "このデバイスで自動要約を実行",
   autoSummaryDeviceDesc: "自動要約をオンにしたチャンネルの確認をこのデバイスで行うかを決めます。複数のデバイスで同じ保管庫を使う場合は、同じ動画を二重に要約しないよう1台だけでオンにしてください。デバイスごとに保存され、同期されません。",
 };

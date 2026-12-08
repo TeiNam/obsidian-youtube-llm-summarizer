@@ -27,6 +27,9 @@ import { AutoSummarizer, AUTO_SUMMARY_STARTUP_DELAY_MS, AUTO_SUMMARY_TIMER_MS } 
 const AUTO_SUMMARY_DEVICE_KEY = "youtube-llm-summarizer-auto-summary-device";
 /** 동기화로 요약 노트가 한꺼번에 들어와도 화면은 한 번만 다시 그린다 */
 const VIEW_REFRESH_DEBOUNCE_MS = 500;
+/** 기기마다 쌓이고, 동기화될 때 덮어쓰지 않고 합치는 영상 ID 목록 */
+const MERGED_VIDEO_ID_KEYS = ["summarizedVideoIds", "autoSummaryFailedVideoIds"] as const;
+type MergedVideoIdKey = typeof MERGED_VIDEO_ID_KEYS[number];
 
 /**
  * 유튜브 요약 플러그인 메인 클래스
@@ -106,6 +109,7 @@ export default class YouTubeSummarizerPlugin extends Plugin {
       },
       createService: (saveFolderPath) => this.createSummarizerService(saveFolderPath),
       markSummarized: (videoId) => this.markVideoSummarized(videoId),
+      markFailed: (videoId) => this.addVideoId("autoSummaryFailedVideoIds", videoId),
       isSummarized: (videoId) => this.isVideoSummarized(videoId),
       markChecked: async (checkedAt) => {
         this.settings = { ...this.settings, autoSummaryCheckedAt: checkedAt };
@@ -210,12 +214,13 @@ export default class YouTubeSummarizerPlugin extends Plugin {
    * @param videoId - 요약 완료한 영상 ID
    */
   async markVideoSummarized(videoId: string): Promise<void> {
-    if (this.settings.summarizedVideoIds.includes(videoId)) return;
+    await this.addVideoId("summarizedVideoIds", videoId);
+  }
+
+  private async addVideoId(key: MergedVideoIdKey, videoId: string): Promise<void> {
+    if (this.settings[key].includes(videoId)) return;
     // 불변 업데이트로 새 배열 생성
-    this.settings = {
-      ...this.settings,
-      summarizedVideoIds: [...this.settings.summarizedVideoIds, videoId],
-    };
+    this.settings = { ...this.settings, [key]: [...this.settings[key], videoId] };
     await this.saveSettings();
   }
 
@@ -226,17 +231,22 @@ export default class YouTubeSummarizerPlugin extends Plugin {
 
   /**
    * 동기화 서비스가 data.json을 바꾸면 Obsidian이 호출한다.
-   * 다른 PC의 설정과 요약 완료 기록을 받아들이되, 이 PC에서 방금 기록한 요약 완료는 잃지 않게 합친다.
+   * 다른 PC의 설정과 요약 완료·자동 요약 포기 기록을 받아들이되, 이 PC에서 방금 남긴 기록은 잃지 않게 합친다.
    */
   async onExternalSettingsChange(): Promise<void> {
-    const localIds = this.settings.summarizedVideoIds;
+    const local = this.settings;
     await this.loadSettings();
-    const mergedIds = [...new Set([...this.settings.summarizedVideoIds, ...localIds])];
-    if (mergedIds.length === this.settings.summarizedVideoIds.length) {
+    const loaded = this.settings;
+    const merged = MERGED_VIDEO_ID_KEYS.reduce<PluginSettings>(
+      (settings, key) => ({ ...settings, [key]: [...new Set([...loaded[key], ...local[key]])] }),
+      loaded
+    );
+    // 다른 PC의 기록이 이미 이 PC의 기록을 다 담고 있으면 저장하지 않는다 (PC끼리 저장을 주고받는 것 방지).
+    if (MERGED_VIDEO_ID_KEYS.every((key) => merged[key].length === loaded[key].length)) {
       this.refreshViews();
       return;
     }
-    this.settings = { ...this.settings, summarizedVideoIds: mergedIds };
+    this.settings = merged;
     await this.saveSettings();
   }
 
@@ -250,6 +260,7 @@ export default class YouTubeSummarizerPlugin extends Plugin {
       // 기본 배열을 다른 플러그인 인스턴스나 이전 설정 객체와 공유하지 않는다.
       monitoredChannels: [...merged.monitoredChannels],
       summarizedVideoIds: [...merged.summarizedVideoIds],
+      autoSummaryFailedVideoIds: [...merged.autoSummaryFailedVideoIds],
       bedrockModels: [...merged.bedrockModels],
     };
     // 예전 버전이 data.json에 평문으로 둔 API 키는 비밀 저장소로 옮기고 파일에서 지운다.

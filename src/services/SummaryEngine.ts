@@ -66,6 +66,11 @@ export function parseSummary(
   return { summary: summary.join("\n"), keyPoints: items.filter(Boolean) };
 }
 
+/** 자막이나 번역이 최대 입력 글자 수를 넘었다. 다시 시도해도 같은 결과다 (긴 라이브 다시보기 등) */
+export class InputTooLongError extends Error {
+  name = "InputTooLongError";
+}
+
 export class SummaryEngine {
   constructor(
     private model: Pick<AiModelClient, "generate">,
@@ -107,6 +112,6 @@ export class SummaryEngine {
   private checkLength(text: string): void {
     const tr = t(this.settings.language);
     if (!text.trim()) throw new Error(tr.errorNoCaptions);
-    if (text.length > this.settings.maxInputChars) throw new Error(tr.errorInputTooLong);
+    if (text.length > this.settings.maxInputChars) throw new InputTooLongError(tr.errorInputTooLong);
   }
 }
