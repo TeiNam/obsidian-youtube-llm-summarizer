@@ -133,6 +133,8 @@ export interface NoteContent {
   language?: SummaryLanguage;
   /** 영상 제목 */
   videoTitle: string;
+  /** 파일명으로 쓸 짧은 제목. 원래 제목이 파일명 한도를 넘을 때만 모델이 만든다 */
+  shortTitle?: string;
   /** 원본 유튜브 URL */
   videoUrl: string;
   /** 채널명 (가져오지 못하면 없음) */
