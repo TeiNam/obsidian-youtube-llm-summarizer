@@ -1,6 +1,7 @@
 import summaryTemplate from "../prompts/summarize.md?raw";
 import translationTemplate from "../prompts/translate.md?raw";
 import genericTranslationTemplate from "../prompts/translate-any.md?raw";
+import shortTitleTemplate from "../prompts/short-title.md?raw";
 import { Language, t } from "../i18n";
 import {
   NoteContent, PluginSettings, ProgressCallback,
@@ -37,7 +38,7 @@ export function parseSummary(
   text: string,
   language: SummaryLanguage = "ko",
   uiLanguage: Language = "ko"
-): Pick<NoteContent, "summary" | "keyPoints" | "genre"> {
+): Pick<NoteContent, "summary" | "keyPoints" | "genre" | "shortTitle"> {
   const parts = text.replace(/\r\n?/g, "\n").split(/^===[ \t]*([A-Z_]+)[ \t]*===[ \t]*$/m);
   const sections: Record<string, string> = {};
   for (let i = 1; i + 1 < parts.length; i += 2) sections[parts[i]] = parts[i + 1].trim();
@@ -63,7 +64,9 @@ export function parseSummary(
     else if (items.length && items[items.length - 1]) items[items.length - 1] += ` ${line}`;
     else items.push(line);
   }
-  return { summary: summary.join("\n"), keyPoints: items.filter(Boolean), genre };
+  // 짧은 제목은 요청했을 때만 온다. 첫 줄만 쓴다
+  const shortTitle = sections.SHORT_TITLE?.split("\n")[0].trim() || undefined;
+  return { summary: summary.join("\n"), keyPoints: items.filter(Boolean), genre, shortTitle };
 }
 
 /** 자막이나 번역이 최대 입력 글자 수를 넘었다. 다시 시도해도 같은 결과다 (긴 라이브 다시보기 등) */
@@ -81,8 +84,9 @@ export class SummaryEngine {
     text: string,
     targetLanguage: SummaryLanguage,
     onProgress: ProgressCallback,
-    sourceLanguage?: string
-  ): Promise<Pick<NoteContent, "summary" | "keyPoints" | "genre">> {
+    sourceLanguage?: string,
+    titleToShorten?: string
+  ): Promise<Pick<NoteContent, "summary" | "keyPoints" | "genre" | "shortTitle">> {
     this.checkLength(text);
     const korean = targetLanguage === "ko";
     const languageName = SUMMARY_LANGUAGES.find((entry) => entry.code === targetLanguage)?.english ?? "Korean";
@@ -106,6 +110,8 @@ export class SummaryEngine {
     if (!korean) {
       prompt += `\n\n출력 언어: ${languageName}. 모든 섹션의 본문을 해당 언어로 작성하세요. 한국어 문법 지침은 적용하지 말고 ===NAME=== 구분자는 유지하세요.`;
     }
+    // 출력 언어 지시보다 뒤에 둬서 짧은 제목은 원래 제목의 언어로 쓰게 한다
+    if (titleToShorten) prompt += `\n\n${renderPrompt(shortTitleTemplate, { TITLE: titleToShorten })}`;
     return parseSummary(await this.model.generate(prompt), targetLanguage, this.settings.language);
   }
 

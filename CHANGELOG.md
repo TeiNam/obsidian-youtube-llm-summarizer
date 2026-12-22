@@ -2,6 +2,13 @@
 
 Notable changes to this plugin. Versions match the release tags.
 
+## Unreleased
+
+### Changed
+
+- A video title too long for a file name is no longer cut off mid-word. The model writes a shorter title for the file name, and the note heading keeps the full title. If the model does not return one, the title is cut at a word boundary and ends with "…".
+- 파일명에 다 들어가지 않는 긴 영상 제목을 단어 중간에서 자르지 않습니다. 모델이 파일명용 짧은 제목을 만들고, 노트 첫 제목에는 전체 제목을 그대로 둡니다. 모델이 짧은 제목을 주지 않으면 단어 경계에서 자르고 끝에 "…"를 붙입니다.
+
 ## 1.4.0
 
 ### Added

@@ -35,6 +35,7 @@ It works without a separate summary server, Python, yt-dlp, audio downloads, or 
 - API keys kept in Obsidian's secret storage instead of the plugin data file; settings are searchable from Obsidian's settings search
 - Connection test in settings to verify authentication and the model (Bedrock reports which authentication was actually used)
 - `YY-MM-DD Video title.md` file names, upload date, embedded video, and YAML frontmatter with the tag, summary date, URL, channel name, upload date (`published`), and genre, so you can collect notes by channel or genre with search or Dataview
+- A title too long for a file name gets a shorter file name written by the model; the note heading keeps the full title
 
 ## Installation
 

@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { App, TFile, TFolder } from "obsidian";
-import { NoteCreator, sanitizeFileName } from "./NoteCreator";
+import { NoteCreator, needsShortTitle, sanitizeFileName } from "./NoteCreator";
 import { NoteContent } from "../models/types";
 
 // ============================================================
@@ -191,6 +191,19 @@ describe("NoteCreator.createNote", () => {
     expect(filePath).toBe("YouTube Summaries/24-06-15 TypeScript 입문 강의.md");
   });
 
+  it("모델이 줄인 제목이 있으면 파일명에 쓰고, 본문 제목은 원래 제목을 그대로 둔다", async () => {
+    const noteCreator = new NoteCreator(mockApp, "YouTube Summaries");
+    const longTitle = "아주 긴 영상 제목 ".repeat(15).trim();
+    await noteCreator.createNote({ ...normalContent, videoTitle: longTitle, shortTitle: "줄인: 제목" }, "2024-06-15");
+    // 줄인 제목이 정리 후 빈 문자열이면 원래 제목을 잘라 쓴다
+    await noteCreator.createNote({ ...normalContent, videoTitle: longTitle, shortTitle: "###" }, "2024-06-15");
+
+    const calls = (mockApp.vault.create as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls[0][0]).toBe("YouTube Summaries/24-06-15 줄인 제목.md");
+    expect(calls[0][1]).toContain(`# ${longTitle}\n`);
+    expect(calls[1][0]).toMatch(/^YouTube Summaries\/24-06-15 아주 긴 영상 제목 .+…\.md$/);
+  });
+
   it("uploadDate가 빈 문자열/형식 불일치면 오늘 날짜로 폴백한다", async () => {
     const noteCreator = new NoteCreator(mockApp, "YouTube Summaries");
     await noteCreator.createNote(normalContent, "not-a-date");
@@ -228,13 +241,28 @@ describe("sanitizeFileName", () => {
     expect(sanitizeFileName("   ")).toBe("Untitled");
   });
 
-  it("긴 제목을 200바이트 이내로 자른다 (한글 3바이트 기준)", () => {
+  it("긴 제목을 200바이트 이내로 자르고 말줄임표를 붙인다 (한글 3바이트 기준)", () => {
     const longTitle = "가".repeat(100); // 300바이트
     const result = sanitizeFileName(longTitle);
     const bytes = new TextEncoder().encode(result).length;
     expect(bytes).toBeLessThanOrEqual(200);
-    // 66글자(198바이트)까지만 남아야 함
-    expect(result).toBe("가".repeat(66));
+    // 공백이 없으면 글자 경계에서 자른다: 65글자(195바이트) + "…"(3바이트)
+    expect(result).toBe(`${"가".repeat(65)}…`);
+  });
+
+  it("긴 제목은 단어 중간이 아니라 공백에서 자르고, 끝에 매달린 구분 기호를 지운다", () => {
+    const words = "한국어 제목 단어 ".repeat(20); // 480바이트
+    const result = sanitizeFileName(words);
+    expect(result.endsWith("…")).toBe(true);
+    expect(words.startsWith(`${result.slice(0, -1)} `)).toBe(true);
+    expect(sanitizeFileName(`${"가".repeat(60)} - ${"나".repeat(30)}`)).toBe(`${"가".repeat(60)}…`);
+  });
+
+  it("정리한 제목이 200바이트를 넘을 때만 짧은 제목이 필요하다", () => {
+    expect(needsShortTitle("가".repeat(66))).toBe(false); // 198바이트
+    expect(needsShortTitle("가".repeat(67))).toBe(true); // 201바이트
+    // 파일명에서 지워지는 문자는 길이에 넣지 않는다
+    expect(needsShortTitle(`${"#".repeat(300)}제목`)).toBe(false);
   });
 
   it("바이트 단위로 잘라도 이모지(서로게이트 페어)가 깨지지 않는다", () => {

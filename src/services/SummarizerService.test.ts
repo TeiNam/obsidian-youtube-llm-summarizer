@@ -48,6 +48,7 @@ function createPipeline(captionLanguage = "ko") {
   const state = {
     modelCalls: 0,
     truncateAt: 0,
+    summary: SUMMARY,
     xml: `<transcript><text start="0" dur="60">${TEXT}</text></transcript>`,
     captionsByLanguage: {} as Record<string, string>,
     player: {
@@ -73,7 +74,7 @@ function createPipeline(captionLanguage = "ko") {
     const prompt = JSON.parse(options.body!).messages[0].content[0].text as string;
     return { status: 200, json: {
       stopReason: state.modelCalls === state.truncateAt ? "max_tokens" : "end_turn",
-      output: { message: { content: [{ text: prompt.startsWith("# 역할") ? SUMMARY : "번역된 전체 자막" }] } },
+      output: { message: { content: [{ text: prompt.startsWith("# 역할") ? state.summary : "번역된 전체 자막" }] } },
     } };
   });
   const app = new App();
@@ -111,11 +112,28 @@ describe("로컬 자막 요약", () => {
       SummaryStage.SUMMARIZING, SummaryStage.CREATING_NOTE, SummaryStage.COMPLETE,
     ]);
     expect(request).toHaveBeenCalledTimes(5);
+    // 파일명에 들어가는 제목이면 짧은 제목을 따로 요청하지 않는다
+    expect(request.mock.calls[4][0].body).not.toContain("SHORT_TITLE");
     expect(request.mock.calls[2][0].url).not.toContain("fmt=");
     expect(JSON.stringify(request.mock.calls)).not.toContain("legacy-server-secret");
     expect(request.mock.calls.slice(0, 3).some(([r]) => "Authorization" in r.headers)).toBe(false);
     expect(request.mock.calls[3][0].headers.Authorization).toBe("Bearer bedrock-secret");
     expect(request.mock.calls.every(([r]) => !r.url.includes("rastalion.me"))).toBe(true);
+  });
+
+  it("파일명 한도를 넘는 제목은 모델이 줄인 제목으로 저장하고, 본문 제목과 요약은 원래대로 둔다", async () => {
+    const p = createPipeline();
+    const longTitle = "아주 긴 영상 제목 ".repeat(15).trim(); // 374바이트
+    p.state.player.videoDetails.title = longTitle;
+    p.state.summary = `${SUMMARY}\n===SHORT_TITLE===\n줄인 제목\n`;
+    const file = await p.service.summarize(VIDEO_URL, "ko", vi.fn());
+    expect(file.path).toBe("학습/영상/26-09-01 줄인 제목.md");
+    const markdown = p.save.mock.calls[0][1];
+    expect(markdown).toContain(`# ${longTitle}\n`);
+    expect(markdown).not.toContain("줄인 제목");
+    const prompt = p.request.mock.calls.at(-1)![0].body!;
+    expect(prompt).toContain("===SHORT_TITLE===");
+    expect(prompt).toContain(longTitle);
   });
 
   it.each([
@@ -560,12 +578,14 @@ describe("SummaryEngine - 다국어 타겟", () => {
       .mockResolvedValueOnce("日本語訳")
       .mockResolvedValueOnce(SUMMARY);
     const engine = new SummaryEngine({ generate }, { ...SETTINGS });
-    const result = await engine.summarize("자막 원문 ".repeat(30), "ja", () => {});
+    const result = await engine.summarize("자막 원문 ".repeat(30), "ja", () => {}, undefined, "긴 제목");
     const translatePrompt = generate.mock.calls[0][0];
     const summaryPrompt = generate.mock.calls[1][0];
     expect(translatePrompt).toContain("Japanese로 번역");
     expect(translatePrompt).not.toContain("한국인이 쓴");
     expect(summaryPrompt).toContain("출력 언어: Japanese");
+    // 짧은 제목 지시는 출력 언어 지시 뒤에 와야 원래 제목의 언어로 쓴다
+    expect(summaryPrompt.indexOf("===SHORT_TITLE===")).toBeGreaterThan(summaryPrompt.indexOf("출력 언어: Japanese"));
     expect(result.summary).toContain("ジャンル: LECTURE");
   });
 

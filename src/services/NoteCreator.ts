@@ -42,32 +42,57 @@ function truncateToBytes(str: string, maxBytes: number): string {
   return result;
 }
 
-/**
- * 파일명에 사용할 수 없는 특수 문자를 제거하고 길이를 제한하는 함수
- * 옵시디언 및 OS 파일 시스템에서 허용되지 않는 문자를 제거하고,
- * 너무 긴 제목은 바이트 기준으로 잘라 파일 생성 실패를 방지한다.
- * @param title - 원본 제목 문자열
- * @returns 특수 문자가 제거되고 길이가 제한된 안전한 파일명
- */
-export function sanitizeFileName(title: string): string {
+/** 파일명 한도를 넘겨 자른 제목 끝에 붙이는 말줄임표 (UTF-8 3바이트) */
+const ELLIPSIS = "…";
+
+function byteLength(str: string): number {
+  return new TextEncoder().encode(str).length;
+}
+
+/** OS·옵시디언이 파일명에 허용하지 않는 문자를 지우고 공백을 정리한다. 길이는 줄이지 않는다 */
+function cleanFileName(title: string): string {
   // 1) 제어 문자 제거 (코드포인트 단위 순회로 서로게이트 페어 보존)
   let cleaned = "";
   for (const char of title) {
     if (!isControlChar(char.codePointAt(0)!)) cleaned += char;
   }
-
-  cleaned = cleaned
+  return cleaned
     // 2) OS 예약 문자(\ / : * ? " < > |)와 옵시디언 링크 문법 문자(# ^ [ ]) 제거
     .replace(/[\\/:*?"<>|#^[\]]/g, "")
     // 3) 개행·탭·연속 공백을 단일 공백으로 정리
     .replace(/\s+/g, " ")
     .trim();
+}
 
-  // 4) 바이트 기준으로 자른 뒤, 잘린 끝의 점·공백 제거(Windows에서 후행 점/공백 금지)
-  const truncated = truncateToBytes(cleaned, MAX_FILENAME_BYTES).replace(/[.\s]+$/, "");
+/**
+ * 바이트 한도에 맞춘다. 넘치면 단어 중간이 아니라 마지막 공백에서 자르고 말줄임표를 붙인다.
+ * 공백이 없거나 앞쪽 절반에만 있으면(일본어·중국어 등) 글자 경계에서 자른다.
+ * 끝의 점·공백은 지운다(Windows에서 후행 점/공백 금지).
+ */
+function fitToBytes(text: string, maxBytes: number): string {
+  if (byteLength(text) <= maxBytes) return text.replace(/[.\s]+$/, "");
+  const cut = truncateToBytes(text, maxBytes - byteLength(ELLIPSIS));
+  const space = cut.lastIndexOf(" ");
+  const base = space > cut.length / 2 ? cut.slice(0, space) : cut;
+  // 잘린 자리에 매달린 구분 기호·여는 괄호도 지운다 ("제목 - 부…" → "제목…")
+  return `${base.replace(/[\s.,·~&+–—(（「『【《〈“‘-]+$/, "")}${ELLIPSIS}`;
+}
 
+/**
+ * 파일명에 사용할 수 없는 특수 문자를 제거하고 길이를 제한하는 함수
+ * 옵시디언 및 OS 파일 시스템에서 허용되지 않는 문자를 제거하고,
+ * 너무 긴 제목은 단어 경계에서 잘라 말줄임표를 붙인다(파일 생성 실패 방지).
+ * @param title - 원본 제목 문자열
+ * @returns 특수 문자가 제거되고 길이가 제한된 안전한 파일명
+ */
+export function sanitizeFileName(title: string): string {
   // 모든 문자가 제거된 경우 기본 파일명 사용
-  return truncated.length > 0 ? truncated : "Untitled";
+  return fitToBytes(cleanFileName(title), MAX_FILENAME_BYTES) || "Untitled";
+}
+
+/** 제목이 파일명 한도를 넘어 잘리는가. 넘으면 요약할 때 모델에게 파일명용 짧은 제목을 받는다 */
+export function needsShortTitle(title: string): boolean {
+  return byteLength(cleanFileName(title)) > MAX_FILENAME_BYTES;
 }
 
 /** "YYYY-MM-DD..." 형식(ISO 8601)의 앞 날짜 부분. 형식이 아니면 undefined */
@@ -244,7 +269,9 @@ export class NoteCreator {
 
     // 업로드 날짜 우선, 없으면 오늘 날짜(YY-MM-DD)로 폴백
     const datePrefix = this.toDatePrefix(uploadDate) ?? this.getLocalDatePrefix();
-    const safeName = sanitizeFileName(content.videoTitle);
+    // 모델이 파일명용으로 줄인 제목이 있으면 그것을 쓰고, 정리 후 남는 글자가 없으면 원래 제목으로 돌아간다
+    const safeName = fitToBytes(cleanFileName(content.shortTitle ?? ""), MAX_FILENAME_BYTES)
+      || sanitizeFileName(content.videoTitle);
     const filePath = normalizePath(`${this.savePath}/${datePrefix} ${safeName}.md`);
 
     // 마크다운 콘텐츠 생성
