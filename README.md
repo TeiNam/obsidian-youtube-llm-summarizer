@@ -17,6 +17,8 @@
 
 **English** · [한국어](README.ko.md) · [日本語](README.ja.md)
 
+<img src="docs/assets/demo.gif" alt="A NASA video link is pasted into the sidebar and Summarize is clicked. When the summary is complete, Open note shows a note with the embedded video, a one-line summary, and detailed sections" width="800">
+
 </div>
 
 Paste a YouTube link and get a structured note in your vault: a one-line summary, the details with their examples, key insights, and terms.
