@@ -1,59 +1,10 @@
-# YouTube LLM Summarizer
+# 사용 안내
 
-![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)
-![Obsidian](https://img.shields.io/badge/Obsidian-1.13.0%2B-7C3AED.svg)
-![AWS Bedrock](https://img.shields.io/badge/AWS-Bedrock-FF9900.svg)
-![Vitest](https://img.shields.io/badge/Vitest-5.1-6E9F18.svg)
-![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI/CD-2088FF.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
+[English](guide.md) · **한국어** · [README로 돌아가기](../README.ko.md)
 
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/teinam)
+YouTube LLM Summarizer의 자세한 사용법과 설정입니다. 설치와 첫 실행은 [README](../README.ko.md#quick-start), 외부로 나가는 데이터는 [개인정보·네트워크·비용](../README.ko.md#개인정보네트워크비용)을 보세요.
 
-[English](README.md) | [한국어](README-KR.md)
-
-## 개요
-
-유튜브 자막을 옵시디언에서 가져와 원하는 AI 모델로 번역·요약하고, 공부 노트를 생성합니다.
-별도 YouTube Summary API 서버, Python, yt-dlp, 오디오 다운로드, AWS Transcribe 없이 동작합니다.
-
-여기서 **로컬 처리**는 자막 수집과 요약 흐름을 플러그인이 직접 실행한다는 뜻입니다. 클라우드 모델을 선택하면 자막이 해당 AI 제공자에게 전송되며 사용 요금이 발생할 수 있습니다. Ollama·LM Studio 등의 OpenAI 호환 서버를 로컬 주소로 설정하면 모델 실행도 PC에서 처리할 수 있습니다.
-
-## 주요 기능
-
-- 자동·수동 자막 수집, 자막 직접 붙여넣기
-- Bedrock AWS 프로필(IAM Roles Anywhere·SSO) 우선 인증, 실패 시 Bearer 토큰 폴백
-- OpenAI 및 OpenAI 호환 서버, Anthropic Claude, Google Gemini 지원
-- 타겟 언어 자막은 바로 요약, 다른 언어 자막은 번역 후 장르별 공부 노트 방식으로 요약
-- 한줄 요약, 상세 내용, 핵심 인사이트, 키워드, 추가 탐색 주제
-- 긴 자막 분할 번역, 입력 상한·응답 잘림 검사
-- 여러 URL 순차 요약, 실패한 URL 보존 및 재시도
-- 구독 채널 피드, 채널 그룹, 채널별 저장 폴더, 요약 완료 표시 (쇼츠 제외)
-- 채널별 자동 요약: 새 영상을 업로드 하루 뒤 자동으로 요약해 노트 생성
-- 한국어·영어·일본어 UI 및 별도 요약 언어 설정
-- 요약 완료 후 노트 바로 열기, 구독 피드의 단계별 진행 표시, 벌크 요약 중단
-- 사이드바 현황 패널: 사용 중인 AI 제공자·모델, 구독 피드 상태, 그룹·채널 수와 채널 목록
-- API 키는 플러그인 데이터 파일이 아닌 Obsidian 시크릿 키 저장소에 보관, Obsidian 설정 검색에서 설정 항목 검색 가능
-- 설정의 연결 테스트로 인증·모델 확인 (Bedrock은 실제로 쓰인 인증 방식 표시)
-- `YY-MM-DD 영상제목.md` 파일명, 업로드 날짜·영상 임베딩, 태그·요약 날짜·URL·채널명·업로드 날짜(`published`)·장르를 담은 YAML 프론트매터(검색이나 Dataview로 채널별·장르별로 모아 볼 수 있음)
-- 파일명에 다 들어가지 않는 긴 제목은 모델이 줄인 제목을 파일명으로 쓰고, 노트 첫 제목에는 전체 제목을 남김
-
-## 설치
-
-```bash
-git clone https://github.com/TeiNam/obsidian-youtube-llm-summarizer.git
-cd obsidian-youtube-llm-summarizer
-
-# 의존성 설치
-npm ci
-
-# 테스트와 프로덕션 빌드
-npm test
-npm run build
-```
-
-`main.js`, `manifest.json`, `styles.css`를 볼트의 `.obsidian/plugins/youtube-llm-summarizer/`에 복사한 다음 플러그인을 활성화합니다. 이전 ID(`obsidian-youtube-summarizer`) 폴더로 설치했다면 그 폴더의 `data.json`을 새 폴더로 옮겨야 설정이 유지됩니다. AWS SDK와 요약 프롬프트는 `main.js`에 포함됩니다.
-
-Obsidian 1.13.0 이상이 필요합니다. API 키 방식은 데스크톱·모바일에서 사용할 수 있습니다. **AWS 프로필·SSO는 Node.js 20 이상을 포함한 옵시디언 데스크톱 런타임이 필요합니다.** 런타임이 오래되었다면 옵시디언 설치 프로그램을 업데이트하세요.
+API 키 방식은 데스크톱·모바일에서 사용할 수 있습니다. **AWS 프로필·SSO는 Node.js 20 이상을 포함한 옵시디언 데스크톱 런타임이 필요합니다.** 런타임이 오래되었다면 옵시디언 설치 프로그램을 업데이트하세요.
 
 ## 사용법
 
@@ -61,7 +12,7 @@ Obsidian 1.13.0 이상이 필요합니다. API 키 방식은 데스크톱·모�
 
 명령 팔레트에는 다음 명령도 있습니다.
 
-- **선택 영역·현재 노트·클립보드의 유튜브 링크 요약**: 선택한 글, 현재 노트, 클립보드 순으로 찾아 처음 나온 유튜브 영상 링크를 요약합니다. 링크를 붙여 넣고 **요약하기**를 누른 것처럼 URL 요약 탭에서 진행 단계를 보여주며 요약합니다.
+- **선택 영역·현재 노트·클립보드의 유튜브 링크 요약**: 선택한 글, 현재 노트, 클립보드 순으로 찾아 처음 나온 유튜브 영상 링크를 요약합니다. 링크를 붙여 넣고 **요약**을 누른 것처럼 URL 요약 탭에서 진행 단계를 보여주며 요약합니다.
 - **자동 요약 채널 지금 점검**: 하루 한 번의 점검을 기다리지 않고 자동 요약을 켠 채널을 바로 점검합니다. 직접 실행한 명령이므로 **이 기기에서 자동 요약 실행**이 꺼져 있어도 점검합니다.
 
 ### URL 요약 탭
@@ -90,6 +41,14 @@ Obsidian 1.13.0 이상이 필요합니다. API 키 방식은 데스크톱·모�
 
 자동 요약은 매번 묻지 않고 자막을 AI 제공자에게 보내며 유료 사용량을 씁니다. 하루 한 번의 점검마다 채널당 YouTube Data API 할당량 2단위도 사용합니다.
 
+## 만들어지는 노트
+
+- 파일명은 `YY-MM-DD 영상제목.md`이고 업로드 날짜를 씁니다(업로드 날짜를 알 수 없으면 오늘 날짜).
+- 파일명에 다 들어가지 않는 긴 제목은 모델이 줄인 제목을 파일명으로 쓰고, 노트 첫 제목에는 전체 제목을 남깁니다.
+- 노트 맨 위에 영상을 임베딩합니다.
+- YAML 프론트매터에 `youtube-summary` 태그, 요약 날짜, `url`, `channel`(채널명), `published`(업로드 날짜), `genre`(장르)를 넣습니다. 검색이나 Dataview로 채널별·장르별로 모아 볼 수 있습니다.
+- 본문은 한줄 요약, 핵심 내용, 키워드, 추가 탐색 주제, 핵심 인사이트로 이루어집니다.
+
 ## 모델 설정
 
 설정 → YouTube LLM Summarizer에서 AI 제공자와 모델 ID를 선택합니다. 인증값과 모델 ID는 제공자마다 따로 보관됩니다. 기존 요약 서버의 API 키는 AI 제공자 키로 사용할 수 없습니다.
@@ -103,7 +62,7 @@ Obsidian 1.13.0 이상이 필요합니다. API 키 방식은 데스크톱·모�
 
 모델 ID는 직접 입력할 수 있습니다. Bedrock의 기본 예시는 `us-east-1` / `us.anthropic.claude-sonnet-4-6`이며, 계정에서 접근 가능한 모델·추론 프로필과 리전을 지정해야 합니다.
 
-**모델 불러오기**를 누르면 Bedrock에서는 Claude haiku·opus·sonnet 계열별 최신 버전만 가져와 설정에 저장합니다. 저장한 목록은 버튼을 다시 누를 때까지 그대로 사용하며, 목록이 있으면 드롭다운에서 고릅니다. 목록에 없는 모델·추론 프로필 ARN은 드롭다운의 **직접 입력...** 으로 넣습니다. 목록 조회에는 추론 프로필 또는 파운데이션 모델 목록 조회 권한 중 하나가 필요합니다.
+**모델 불러오기**를 누르면 Bedrock에서는 Claude haiku·opus·sonnet 계열별 최신 버전만 가져와 설정에 저장합니다. 계정에 Claude 모델이 없으면 전체 목록을 보여줍니다. 저장한 목록은 버튼을 다시 누를 때까지 그대로 사용하며, 목록이 있으면 드롭다운에서 고릅니다. 목록에 없는 모델·추론 프로필 ARN은 드롭다운의 **직접 입력...** 으로 넣습니다. 목록 조회에는 추론 프로필 또는 파운데이션 모델 목록 조회 권한 중 하나가 필요합니다.
 
 **연결 테스트**는 현재 설정으로 짧은 요청을 보내 인증과 모델이 동작하는지 확인합니다. Bedrock은 AWS 프로필, Bearer 토큰, 프로필 실패 후 Bearer 폴백 중 무엇으로 연결됐는지 알려줍니다. 토큰을 소량 사용합니다.
 
@@ -154,15 +113,6 @@ API 키는 플러그인의 `data.json`이 아니라 Obsidian의 시크릿 키 �
 
 이전 빌드가 `data.json`에 평문으로 저장한 키는 플러그인을 처음 로드할 때 시크릿 키 저장소로 옮기고 파일에서 지웁니다.
 
-## 네트워크와 볼트 밖 접근
-
-- **네트워크**: 자막을 가져오기 위해 YouTube에, 번역·요약을 위해 선택한 AI 제공자(Amazon Bedrock, OpenAI 또는 지정한 호환 서버, Anthropic, Google Gemini)에 요청합니다. 구독 피드를 쓰면 YouTube Data API에도 요청합니다. 자막 본문이 선택한 AI 제공자에게 전송됩니다. 이 요청은 요약을 시작하거나 피드를 열 때만 발생합니다. 단, 자동 요약을 켠 채널은 하루에 한 번 점검해 새 영상을 자동으로 요약합니다.
-- **클립보드**: **선택 영역·현재 노트·클립보드의 유튜브 링크 요약** 명령만 클립보드를 읽습니다. 그것도 직접 실행했고 선택 영역과 현재 노트에 유튜브 링크가 없을 때뿐입니다. 거기서 찾은 첫 유튜브 영상 링크만 쓰고, 클립보드의 나머지 내용은 저장하거나 보내지 않습니다.
-- **계정·요금**: AI 제공자의 계정과 API 키(또는 AWS 자격 증명)가 필요하며, 사용량에 따라 제공자 요금이 발생할 수 있습니다. 플러그인 자체는 무료입니다.
-- **볼트 밖 파일**: Bedrock에 AWS 프로필을 입력한 경우에만(데스크톱) AWS SDK가 `~/.aws/config`, `~/.aws/credentials`, SSO 캐시를 읽고, 프로필에 `credential_process`가 있으면 그 명령(예: `aws_signing_helper`)을 실행합니다. 프로필을 비워 두면 볼트 밖 파일에 접근하지 않습니다.
-- **후원 링크**: 설정 화면 맨 아래에 Buy Me a Coffee 후원 링크가 있습니다. 원격 이미지를 불러오지 않으며, 눌렀을 때만 브라우저에서 열립니다.
-- **수집 없음**: 텔레메트리나 외부에서 불러오는 광고는 없습니다.
-
 ## 자막과 요약 흐름
 
 1. 유튜브 페이지에서 제목·업로드 날짜와 자막 트랙을 가져옵니다.
@@ -180,6 +130,8 @@ API 키는 플러그인의 `data.json`이 아니라 Obsidian의 시크릿 키 �
 자막 수집은 유튜브의 공개 플레이어 응답에 의존하므로 유튜브 측 변경이나 요청 제한에 영향을 받을 수 있습니다.
 
 ## 기타 설정
+
+UI는 영어·한국어·일본어를 지원합니다. 설정 항목은 Obsidian 설정 검색에서도 찾을 수 있습니다.
 
 | 항목 | 설명 |
 |------|------|
@@ -200,19 +152,4 @@ API 키는 플러그인의 `data.json`이 아니라 Obsidian의 시크릿 키 �
 
 기존 채널·폴더·그룹·요약 완료 기록은 유지합니다. 이전 서버 키도 이전 버전으로 돌아갈 때를 위해 보존하지만 새 요약 경로에서는 전송하지 않습니다. 업데이트 후 AI 제공자의 인증 정보와 모델을 설정하세요.
 
-## 개발
-
-```bash
-npm run dev   # 변경 감지 빌드
-npm run lint  # Obsidian 플러그인 가이드라인 검사 (eslint-plugin-obsidianmd)
-npm test      # 자막·요약·인증·노트·피드 테스트
-npm run build # 타입 검사 + 배포 번들
-```
-
-`manifest.json`의 `version`과 같은 이름의 태그(예: `1.0.0`)를 푸시하면 GitHub Actions가 린트·테스트·빌드와 빌드 출처 증명 생성 후 `main.js`, `manifest.json`, `styles.css`를 릴리스 초안에 첨부합니다.
-
-핵심 구현은 `YouTubeCaptionClient.ts`(자막), `AiModelClient.ts`(인증·모델 호출), `SummaryEngine.ts`(번역·요약 형식), `SummarizerService.ts`(노트 저장까지의 전체 흐름)에 있습니다.
-
-## 라이선스
-
-[MIT](LICENSE)
+이전 ID(`obsidian-youtube-summarizer`) 폴더로 설치했다면 그 폴더의 `data.json`을 `.obsidian/plugins/youtube-llm-summarizer/`로 옮겨야 설정이 유지됩니다.

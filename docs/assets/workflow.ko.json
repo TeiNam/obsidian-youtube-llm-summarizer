@@ -1,0 +1,173 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "유튜브 링크에서 공부 노트까지",
+    "locale": "ko",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "workflow.html"
+  },
+  "lanes": [
+    {
+      "id": "me",
+      "label": "나"
+    },
+    {
+      "id": "plugin",
+      "label": "플러그인"
+    },
+    {
+      "id": "ai",
+      "label": "AI 제공자"
+    }
+  ],
+  "mainPath": [
+    "ask",
+    "cap",
+    "lang",
+    "tr",
+    "su",
+    "save",
+    "read"
+  ],
+  "nodes": [
+    {
+      "id": "ask",
+      "lane": "me",
+      "col": 0,
+      "type": "external",
+      "icon": "person",
+      "label": "영상 고르기",
+      "sublabel": "링크 또는 구독 피드"
+    },
+    {
+      "id": "cap",
+      "lane": "plugin",
+      "col": 0,
+      "type": "backend",
+      "icon": "active",
+      "label": "자막 가져오기",
+      "sublabel": "유튜브에서"
+    },
+    {
+      "id": "paste",
+      "lane": "me",
+      "col": 1,
+      "type": "external",
+      "icon": "waiting",
+      "label": "자막 붙여넣기",
+      "sublabel": "자막이 없을 때"
+    },
+    {
+      "id": "lang",
+      "lane": "plugin",
+      "col": 1,
+      "type": "backend",
+      "icon": "decision",
+      "label": "언어 확인",
+      "sublabel": "요약 언어와 비교"
+    },
+    {
+      "id": "tr",
+      "lane": "ai",
+      "col": 1,
+      "type": "cloud",
+      "icon": "active",
+      "label": "번역",
+      "sublabel": "긴 자막은 나눠서"
+    },
+    {
+      "id": "su",
+      "lane": "ai",
+      "col": 2,
+      "type": "cloud",
+      "icon": "active",
+      "label": "요약",
+      "sublabel": "장르에 맞게"
+    },
+    {
+      "id": "save",
+      "lane": "plugin",
+      "col": 2,
+      "type": "database",
+      "icon": "success",
+      "label": "노트 저장",
+      "sublabel": "완성된 결과만"
+    },
+    {
+      "id": "read",
+      "lane": "me",
+      "col": 2,
+      "type": "external",
+      "icon": "flag",
+      "label": "노트로 공부",
+      "sublabel": "영상과 함께 보기"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "ask",
+      "to": "cap",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "cap",
+      "to": "lang",
+      "variant": "emphasis",
+      "label": "있음"
+    },
+    {
+      "id": "e3",
+      "from": "cap",
+      "to": "paste",
+      "variant": "security",
+      "label": "없음",
+      "role": "branch"
+    },
+    {
+      "id": "e4",
+      "from": "paste",
+      "to": "lang",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "e5",
+      "from": "lang",
+      "to": "tr",
+      "variant": "emphasis",
+      "label": "다름"
+    },
+    {
+      "id": "e6",
+      "from": "lang",
+      "to": "su",
+      "variant": "default",
+      "label": "같음",
+      "role": "branch"
+    },
+    {
+      "id": "e7",
+      "from": "tr",
+      "to": "su",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e8",
+      "from": "su",
+      "to": "save",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e9",
+      "from": "save",
+      "to": "read",
+      "variant": "emphasis"
+    }
+  ]
+}
