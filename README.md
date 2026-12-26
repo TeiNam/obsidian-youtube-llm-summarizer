@@ -1,217 +1,150 @@
+<div align="center">
+
 # YouTube LLM Summarizer
 
-![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)
-![Obsidian](https://img.shields.io/badge/Obsidian-1.13.0%2B-7C3AED.svg)
-![AWS Bedrock](https://img.shields.io/badge/AWS-Bedrock-FF9900.svg)
-![Vitest](https://img.shields.io/badge/Vitest-5.1-6E9F18.svg)
-![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI/CD-2088FF.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
+**Turn YouTube videos into study notes in Obsidian, with the AI model you choose**
+
+[![CI](https://github.com/TeiNam/obsidian-youtube-llm-summarizer/actions/workflows/ci.yml/badge.svg)](https://github.com/TeiNam/obsidian-youtube-llm-summarizer/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/TeiNam/obsidian-youtube-llm-summarizer)](https://github.com/TeiNam/obsidian-youtube-llm-summarizer/releases)
+[![License](https://img.shields.io/github/license/TeiNam/obsidian-youtube-llm-summarizer)](LICENSE)
+
+![Obsidian](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FTeiNam%2Fobsidian-youtube-llm-summarizer%2Fmain%2Fmanifest.json&query=%24.minAppVersion&suffix=%2B&label=Obsidian&color=7C3AED&logo=obsidian&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white)
 
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/teinam)
 
-[English](README.md) | [한국어](README-KR.md)
+[Obsidian plugin page](https://community.obsidian.md/plugins/youtube-llm-summarizer) · [Quick Start](#quick-start) · [User guide](docs/guide.md) · [Privacy and cost](#privacy-network-and-cost) · [Changelog](CHANGELOG.md)
 
-## Overview
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-Fetch YouTube captions inside Obsidian, translate and summarize them with the AI model of your choice, and save the result as a study note.
-It works without a separate summary server, Python, yt-dlp, audio downloads, or speech-to-text.
+</div>
 
-**Local processing** here means the plugin itself collects the captions and runs the summary flow. If you pick a cloud model, the captions are sent to that AI provider and usage fees may apply. Point an OpenAI-compatible server such as Ollama or LM Studio at a local address to run the model on your own machine as well.
+Paste a YouTube link and get a structured note in your vault: a one-line summary, the details with their examples, key insights, and terms.
+It is for people who learn from long videos and want something they can search and review later.
+The plugin reads the captions itself, so there is no extra server, Python, yt-dlp, or audio download to set up.
 
-## Features
+## Why you might like it
 
-- Automatic and manual caption collection, or paste a transcript yourself
-- Amazon Bedrock with AWS profile authentication first (IAM Roles Anywhere, SSO), falling back to a Bearer token
-- OpenAI and OpenAI-compatible servers, Anthropic Claude, Google Gemini
-- Captions already in the target language are summarized directly; other languages are translated first, then summarized as a genre-aware study note
-- One-line summary, details, key insights, keywords, and topics for further exploration
-- Chunked translation for long captions, with input limits and truncation checks
-- Sequential bulk summaries that keep failed links for retry
-- Subscription feed with channel groups, per-channel save folders, and a "summarized" marker; Shorts are left out
-- Per-channel auto summarize: new videos are summarized into notes once a day has passed since upload
-- English, Korean, and Japanese UI, with a separate summary language setting
-- Open the note right after a summary, per-stage progress in the feed, and a stop button for bulk runs
-- Sidebar status panel: current AI provider and model, feed status, group and channel counts, and the channel list
-- API keys kept in Obsidian's secret storage instead of the plugin data file; settings are searchable from Obsidian's settings search
-- Connection test in settings to verify authentication and the model (Bedrock reports which authentication was actually used)
-- `YY-MM-DD Video title.md` file names, upload date, embedded video, and YAML frontmatter with the tag, summary date, URL, channel name, upload date (`published`), and genre, so you can collect notes by channel or genre with search or Dataview
-- A title too long for a file name gets a shorter file name written by the model; the note heading keeps the full title
+- **Notes you can study from.** The summary adapts to the genre (news, lecture, tech, business, finance, or other), and the video sits at the top of the note.
+- **Any caption language, 20 summary languages.** If the captions are not in your summary language, they are translated first.
+- **Your choice of model.** Use Amazon Bedrock, OpenAI, Claude, Gemini, or an OpenAI-compatible server. With a local one such as Ollama or LM Studio, the captions are not sent to a cloud AI.
+- **Keep up with channels.** Browse new videos by channel group, or turn on auto summarize and get a note about a day after upload. Shorts are left out.
+- **No silent gaps.** If the captions are too long or the model's answer is cut off, the plugin stops and tells you instead of saving a partial note.
+- **Easy to find again.** Channel, upload date, and genre go into the note's properties for search or Dataview.
 
-## Installation
+## Quick Start
 
-```bash
-git clone https://github.com/TeiNam/obsidian-youtube-llm-summarizer.git
-cd obsidian-youtube-llm-summarizer
+You need Obsidian 1.13.0 or later (desktop or mobile) and an API key for an AI provider, AWS credentials for Bedrock, or a local model server.
 
-# Install dependencies
-npm ci
+1. In Obsidian, open **Settings → Community plugins → Browse**, search for **YouTube LLM Summarizer**, then select **Install** and **Enable**.
+2. Open **Settings → YouTube LLM Summarizer**. Choose an **AI provider**, enter its key, and check the **Model ID** (**Load models** lists what your key can use).
+3. Set **Summary language**. The default is Korean.
+4. Next to **Connection test**, select **Test**. It uses a few tokens.
+5. Select the YouTube icon in the left ribbon, paste a video link, and select **Summarize**.
 
-# Test and build for production
-npm test
-npm run build
-```
+When it finishes, you see **Summary complete** and an **Open note** link. The note is in the `YouTube Summaries` folder.
 
-Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/youtube-llm-summarizer/` in your vault, then enable the plugin. If you installed it under the previous ID (`obsidian-youtube-summarizer`), move that folder's `data.json` into the new folder to keep your settings. The AWS SDK and the summary prompts are bundled into `main.js`.
+<details>
+<summary>Install manually from the latest release</summary>
 
-Requires Obsidian 1.13.0 or later. API key authentication works on desktop and mobile. **AWS profile and SSO authentication require the Obsidian desktop runtime with Node.js 20 or later.** If your runtime is older, update Obsidian with the latest installer.
-
-## Usage
-
-Click the YouTube icon in the left ribbon, or run **Open sidebar** from the command palette, to open the sidebar. You can also switch tabs with Enter, Space, and the left and right arrow keys.
-
-The command palette also has:
-
-- **Summarize YouTube link in selection, note, or clipboard**: summarizes the first YouTube video link it finds, looking at the selected text first, then the current note, then the clipboard. The summary runs in the URL summary tab with its progress shown, as if you had pasted the link and clicked **Summarize**.
-- **Check auto summarize channels now**: checks the channels that have auto summarize on right away, without waiting for the daily check. It runs even when **Run auto summarize on this device** is off, because you asked for it.
-
-### URL summary tab
-
-- **Single summary**: Paste a YouTube link and press Enter or click **Summarize**. The view shows each stage (extracting captions → translating → summarizing → creating the note), and when it finishes, the **Open note** link opens the new note.
-- **Script / transcript**: Paste a transcript to summarize it directly. This section opens automatically when the captions cannot be fetched from YouTube.
-- **Bulk summarize (multiple links)**: Enter one link per line and they are summarized in order. While it runs you can **Stop after current video**, and when it ends you see the reason for each failed link. Failed or unprocessed links and lines that are not YouTube links stay in the input.
-- **Status panel**: Below the tab you see the AI provider and model used for summaries, the subscription feed status (Ready / YouTube Data API key required / No channels added), the number of groups, the number of channels, and the channel list (ordered by group, then by the order added; ungrouped channels last). If any channel has auto summarize on, the panel also shows whether auto summarize runs on this device, the last and next check, and how many videos were waiting at the last check (less than a day since upload, or captions not ready yet). If the current settings cannot run a summary, the reason is shown here too. The panel refreshes whenever settings are saved.
-
-### Subscription feed tab
-
-Add a YouTube Data API key and channels in settings to see each channel's latest videos, organized by group. Click a video title to open it on YouTube, or click **Summarize** to summarize it with the progress stage shown on the item. Summarized videos are marked as complete, and clicking the marker opens the summary note, including one created on another device. The marks update while the feed is open, when auto summarize finishes or a summary note syncs from another device. If the channels cannot be loaded, the reason (such as an invalid API key) is shown. Shorts are not listed; only regular videos count toward the per-channel number.
-
-### Auto summarize
-
-Each channel has its own section in settings, headed by the channel name, with its group, save folder, and summary language. Turn on **Auto summarize** there to have its new videos summarized into notes without clicking anything.
-
-- **Which videos**: regular videos (no Shorts) uploaded after you turned the toggle on, and not summarized yet. Videos that were already up when you turned it on are left alone.
-- **When**: once at least one day has passed since upload. The wait gives YouTube time to generate automatic captions.
-- **How often**: the plugin checks the channels once a day, while Obsidian is open. Restarting Obsidian does not trigger another check on the same day. Because of the daily check, a note can appear up to about two days after upload. The first check waits five minutes after Obsidian starts, so notes made on other devices have time to sync.
-- **Captions still missing**: this is not treated as a failure. The video is tried again at the next daily check, with no notice. Network errors and blocked caption requests are retried the same way.
-- **Giving up**: if a video still cannot be summarized seven days after upload (for example a members-only video), you get one notice and it is not tried again. If the captions are longer than the maximum input characters (for example a long live stream replay), or the AI provider fails after the request was sent, the plugin gives up at once, because trying again gives the same result or costs money again. A video the plugin gave up on stays that way after Obsidian restarts. Summarize it from the feed to try again by hand.
-- **Where**: notes go to the channel's save folder, or the subscription save folder if none is set. A notice appears for each note created.
-- **Several devices**: a video counts as summarized when its summary note is in the vault (frontmatter tag `youtube-summary` and the video `url`), so a video summarized on one device, automatically or by hand, is not summarized again on another once the note has synced. If your sync also carries the plugin's `data.json`, the plugin re-reads it when it changes and merges the summarized marks. Two devices that check before the note has synced can still both summarize the same video, so turn on **Run auto summarize on this device** (subscription settings) on only one of them. That switch is saved separately on each device and is not synced.
-- **Limit**: only the latest videos in the feed (the per-channel number, 1–10) are considered, so a channel that uploads more than that within a day can have videos skipped.
-
-Auto summarize sends captions to your AI provider and uses its paid quota without asking each time. Each daily check also uses two YouTube Data API quota units per channel.
-
-## Model settings
-
-Choose the AI provider and model ID under Settings → YouTube LLM Summarizer. Credentials and model IDs are stored separately for each provider. The API key of the old summary server cannot be used as an AI provider key.
-
-| Provider | Required settings | How it is called |
-|------|------|------|
-| Amazon Bedrock | AWS region, model or inference profile ID/ARN, and at least one of an AWS profile name or a Bedrock API key | AWS SDK credentials + SigV4 when a profile is set; Converse + Bearer authentication when there is no profile or its credentials cannot be loaded |
-| OpenAI / OpenAI-compatible | Base URL, model ID, API key | Chat Completions |
-| Anthropic Claude | Model ID, Anthropic API key | Messages |
-| Google Gemini | Model ID, Gemini API key | generateContent |
-
-You can type a model ID directly. The default Bedrock example is `us-east-1` / `us.anthropic.claude-sonnet-4-6`; set a region and a model or inference profile that your account can access.
-
-**Load models** fetches the list for the current provider. For Bedrock it keeps only the latest version of each Claude family (haiku, opus, sonnet) and saves the list in settings. The saved list is used until you load it again, and is shown as a dropdown. Use **Enter manually...** in the dropdown for a model or inference profile ARN that is not in the list. Listing requires permission to list either inference profiles or foundation models.
-
-**Connection test** sends a short request with the current settings to check authentication and the model. For Bedrock it tells you whether the AWS profile, the Bearer token, or the Bearer token after a profile failure was used. It consumes a few tokens.
-
-### Bedrock authentication order
-
-1. On desktop, if **AWS profile** is set, the plugin calls Bedrock with that profile first.
-2. If the profile is empty, the app is running on mobile, or the profile's credentials cannot be loaded, it calls Bedrock with the **Bedrock Bearer token**.
-3. If credentials were obtained but the call fails with a permission or model error, it does not fall back to the Bearer token and shows the error.
-
-When the plugin falls back to the Bearer token it shows a notice, and it does not retry the profile again within the same summary.
-
-### Bedrock Bearer token
-
-Enter the API key issued in the Bedrock console in **Bedrock Bearer token**. The `Bearer` prefix is optional. This field is not for an IAM access key ID or an SSO login token.
-
-### AWS profile (IAM Roles Anywhere, SSO)
-
-For IAM Roles Anywhere, create a profile in `~/.aws/config` that sets `credential_process` to `aws_signing_helper`, and enter its name. The helper and certificate paths must be absolute paths on this computer.
-
-For SSO, configure a profile with the AWS CLI and sign in.
+Run this in your vault folder, then restart Obsidian and enable the plugin under **Settings → Community plugins**.
 
 ```bash
-# Skip the configure step if the profile already exists
-aws configure sso --profile my-bedrock
-aws sso login --profile my-bedrock
+mkdir -p .obsidian/plugins/youtube-llm-summarizer
+cd .obsidian/plugins/youtube-llm-summarizer
+curl -fL --remote-name-all "https://github.com/TeiNam/obsidian-youtube-llm-summarizer/releases/latest/download/{main.js,manifest.json,styles.css}"
 ```
 
-Enter `my-bedrock` in the plugin's **AWS profile** field. The SDK reads credentials from `~/.aws/config` and the SSO cache. Existing shared AWS profiles also work. When the session expires, renew it with the same login command.
+To build from source, see [Development](docs/development.md).
 
-Calls made with a profile are pinned to SigV4, so an `AWS_BEARER_TOKEN_BEDROCK` environment variable left in your environment cannot take the place of the profile you entered.
+</details>
 
-### OpenAI-compatible servers and local models
+## How it works
 
-Enter the base URL including `/v1`.
+<img src="docs/assets/workflow.en.svg" alt="You pick a video by link or from the feed. The plugin gets its captions from YouTube; if there are none, you paste a transcript. If the text is not in your summary language, the AI provider translates it, in chunks if it is long. The AI provider then summarizes it to fit the genre, and the plugin saves the note only if the result is complete." width="800">
 
-| Server | Example base URL | Model ID / API key |
-|------|------|------|
-| OpenAI | `https://api.openai.com/v1` | An available model ID / OpenAI API key |
-| Ollama | `http://localhost:11434/v1` | The name of an installed model / key optional |
-| LM Studio | `http://localhost:1234/v1` | A model ID served by the server / key optional |
-| Other compatible servers | The provider's HTTPS base URL | That provider's model ID / API key |
+A pasted transcript has no language information, so it always goes through translation. Auto summarize follows the same path once a day for the channels you turn it on for; if a video has no captions yet, it tries again the next day.
 
-HTTP is allowed only for `localhost`, `127.0.0.1`, and `[::1]`. Any other address requires HTTPS and an API key. Changing the base URL sends the current OpenAI-compatible key to the new address, so check the address and the key together.
+## What a note looks like
 
-### Key storage
+The plugin's own note format, filled with made-up content:
 
-API keys are kept in Obsidian's secret storage, not in the plugin's `data.json`. You paste a key into its field in settings, the plugin writes it to secret storage under its own name (for example `youtube-llm-summarizer-openai-key`), and `data.json` stores only that name. The eye icon only hides the value on screen. Secret storage is local to each device, so enter the keys again on another device. If you use only an AWS profile, the plugin settings store just the profile name, and AWS credentials are read from the existing AWS cache.
+```markdown
+---
+tags:
+  - youtube-summary
+date: 2026-12-26
+url: https://www.youtube.com/watch?v=VIDEO_ID
+channel: "Study Lab"
+published: 2026-12-20
+genre: LECTURE
+---
 
-Keys that an earlier build saved in `data.json` as plain text are moved to secret storage the first time the plugin loads, and removed from the file.
+# How spaced repetition works
 
-## Network use and access outside the vault
+![](https://www.youtube.com/watch?v=VIDEO_ID)
 
-- **Network**: The plugin sends requests to YouTube to fetch captions and to the AI provider you select (Amazon Bedrock, OpenAI or the compatible server you configure, Anthropic, Google Gemini) to translate and summarize. The subscription feed also calls the YouTube Data API. The caption text is sent to the selected AI provider. These requests happen only when you start a summary or open the feed, except for channels where you turned on auto summarize: those are checked once a day and their new videos are summarized automatically.
-- **Clipboard**: Only the **Summarize YouTube link in selection, note, or clipboard** command reads the clipboard, and only when you run it and neither the selection nor the current note has a YouTube link. The plugin uses the first YouTube video link it finds there and does not store or send the rest of the clipboard.
-- **Accounts and fees**: You need an account and an API key (or AWS credentials) for the AI provider, and the provider may charge for usage. The plugin itself is free.
-- **Files outside the vault**: Only when an AWS profile is set for Bedrock (desktop), the AWS SDK reads `~/.aws/config`, `~/.aws/credentials`, and the SSO cache, and runs the profile's `credential_process` command (for example `aws_signing_helper`) if it has one. With the profile left empty, the plugin does not access files outside the vault.
-- **Sponsor link**: The bottom of the settings screen has a Buy Me a Coffee link. It loads no remote image and opens in your browser only when you click it.
-- **No tracking**: There is no telemetry and no ads loaded from the internet.
+---
 
-## Captions and summary flow
+## Summary
 
-1. The plugin reads the title, upload date, and caption tracks from the YouTube page.
-2. It checks manual and automatic captions in the target language first. If usable captions exist, translation is skipped.
-3. If target-language captions are missing or incomplete, it looks for a substitute among the default, automatic, and remaining tracks and translates it. Long input is translated in chunks and then joined.
-4. The genre-aware summary prompt is applied once to the same-language captions or to the full translation.
-5. Only results that complete normally are saved as notes.
+🏷️ Genre: LECTURE
 
-Languages that differ only by region, such as `ko` and `ko-KR`, are treated as the same, while Simplified and Traditional Chinese are kept distinct. A pasted transcript has no language information, so it goes through the translation step.
+📌 One-line summary
+Reviewing just before you forget makes each review last longer.
 
-The translation and summary prompts live in `src/prompts/` and are bundled into `main.js`. They detect the genre, follow study-note instructions, and produce six sections such as `===GENRE===` that the plugin parses into the note. Summaries in languages other than Korean keep the same structure with an added output-language instruction. The note's fixed section headings follow the summary language for Korean, Japanese, Simplified Chinese, and Traditional Chinese, and are English for every other language.
+📋 Details
+### Why intervals matter
+- Memory fades fastest right after learning, so the first review comes the next day.
+- Each successful recall allows a longer gap: 1, 3, then 7 days.
 
-When automatic captions appear varies by video, and there is no guarantee they are generated within a day. If captions are missing or incomplete, the plugin does not fall back to speech recognition; it tells you to retry or paste a transcript. You can also use **Script / transcript** when YouTube throttles requests or requires login or age verification. If the video information cannot be fetched in that case, the video ID is used as the title.
+🔑 Keywords & terms
+- **Forgetting curve**: how quickly memory fades without review
 
-Caption collection depends on YouTube's public player response, so it can be affected by changes on YouTube's side or by request limits.
+❓ Further exploration
+- How do flashcard apps choose the next interval?
 
-## Other settings
+## Key insights
 
-| Setting | Description |
-|------|------|
-| Maximum input characters | Default 200,000. If the captions or translation exceed it, the run stops; text is never silently cut |
-| Maximum output tokens per call | Default 65,536. Adjust within the output limit your model supports |
-| Summary language | Default Korean. Set independently of the UI language. Sets the language of the note body and, for Korean, Japanese, and Chinese, its section headings (English otherwise) |
-| YouTube Data API key | For adding channels and the latest-video feed. Not needed to summarize a URL directly |
-| Save folder / Subscription save folder | Where regular and feed summaries are saved |
-| Channel save folder / Group | Per-channel save location and feed group |
-| Channel summary language | Default follows the summary language. Summarizes this channel's videos, from the feed or by auto summarize, in the language you pick |
-| Videos per channel | The latest 1–10 videos, not counting Shorts |
-| Auto summarize (per channel) | Off by default. Summarizes the channel's new videos one day after upload; checked once a day |
-| Run auto summarize on this device | On by default. Saved on each device and not synced. If several devices share the vault, keep it on for only one |
-
-The input character count is not a token count, so set it to fit your model's context window. If a translation or summary response is cut off by the output limit, no note is saved. Each model request waits up to 3 minutes; Obsidian's `requestUrl` has no network cancellation API, so the provider may still finish processing after a timeout.
-
-## Migrating from earlier versions
-
-Existing channels, folders, groups, and summarized-video records are kept. The old server key is also preserved in case you go back to an earlier version, but it is never sent on the new summary path. After updating, set the AI provider's credentials and model.
-
-## Development
-
-```bash
-npm run dev   # Watch build
-npm run lint  # Obsidian plugin guidelines (eslint-plugin-obsidianmd)
-npm test      # Caption, summary, authentication, note, and feed tests
-npm run build # Type check + release bundle
+- Recall practice beats rereading because it shows what you do not know.
 ```
 
-Pushing a tag with the same name as `version` in `manifest.json` (for example `1.0.0`) makes GitHub Actions run the lint and tests, build, generate a build provenance attestation, and attach `main.js`, `manifest.json`, and `styles.css` to a draft release.
+## AI providers
 
-The core implementation lives in `YouTubeCaptionClient.ts` (captions), `AiModelClient.ts` (authentication and model calls), `SummaryEngine.ts` (translation and summary format), and `SummarizerService.ts` (the whole flow through saving the note).
+| Provider | What you need |
+|---|---|
+| Amazon Bedrock | AWS region, model or inference profile ID, and a Bedrock API key or an AWS profile (desktop only) |
+| OpenAI or OpenAI-compatible | Base URL, model ID, and API key. The key is optional for a server on `localhost` |
+| Anthropic Claude | Model ID and API key |
+| Google Gemini | Model ID and API key |
+
+For Ollama, choose **OpenAI / OpenAI-compatible** and set the base URL to `http://localhost:11434/v1`. The [user guide](docs/guide.md#model-settings) covers each provider, including AWS SSO and IAM Roles Anywhere.
+
+## Privacy, network, and cost
+
+- **Accounts and fees.** The plugin is free. The AI provider needs its own account and may charge for usage; translating captions uses extra tokens. The subscription feed needs a YouTube Data API key, while summarizing a link does not.
+- **What is sent.** The plugin requests the video page and captions from YouTube, and sends the captions (plus the title when it is too long for a file name) to the AI provider you select: Amazon Bedrock, OpenAI or the compatible server you set, Anthropic, or Google Gemini. The feed uses the YouTube Data API. An AWS profile may also contact AWS sign-in services.
+- **When it is sent.** Only when you start a summary, open or refresh the feed, add a channel, load models, or test the connection. The exception is auto summarize, which is off by default: it checks its channels once a day while Obsidian is open and uses your AI provider without asking each time.
+- **Embedded video.** Each note embeds its video, so viewing the note loads the YouTube player.
+- **API keys.** Keys are kept in Obsidian's secret storage on each device, not in the plugin's data file.
+- **Clipboard.** It is read only when you run the **Summarize YouTube link in selection, note, or clipboard** command and neither the selection nor the current note has a link. Only the YouTube link is used.
+- **Files outside the vault.** Only if you set an AWS profile, the AWS SDK reads `~/.aws/config`, `~/.aws/credentials`, and the SSO cache, and runs the profile's `credential_process` command if it has one.
+- **No tracking.** There is no telemetry and there are no ads. The settings page has a sponsor link that opens only when you select it.
+
+> [!NOTE]
+> Caption collection relies on YouTube's public player response, so it can break when YouTube changes it or limits requests. You can paste a transcript instead.
+
+## Documentation
+
+- [User guide](docs/guide.md): feed, auto summarize, bulk summaries, every setting, and moving from earlier versions
+- [Development](docs/development.md): build, test, and release
+- [Changelog](CHANGELOG.md)
+
+The guides are in English and Korean. The plugin's UI is available in English, Korean, and Japanese.
+
+## Contributing
+
+Report bugs and ideas in [Issues](https://github.com/TeiNam/obsidian-youtube-llm-summarizer/issues). Before a pull request, run `npm run lint`, `npm test`, and `npm run build`.
 
 ## License
 

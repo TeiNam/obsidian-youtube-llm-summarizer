@@ -1,0 +1,173 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "YouTubeリンクから学習ノートまで",
+    "locale": "ja",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "workflow.html"
+  },
+  "lanes": [
+    {
+      "id": "me",
+      "label": "あなた"
+    },
+    {
+      "id": "plugin",
+      "label": "プラグイン"
+    },
+    {
+      "id": "ai",
+      "label": "AIプロバイダー"
+    }
+  ],
+  "mainPath": [
+    "ask",
+    "cap",
+    "lang",
+    "tr",
+    "su",
+    "save",
+    "read"
+  ],
+  "nodes": [
+    {
+      "id": "ask",
+      "lane": "me",
+      "col": 0,
+      "type": "external",
+      "icon": "person",
+      "label": "動画を選ぶ",
+      "sublabel": "リンクまたはフィード"
+    },
+    {
+      "id": "cap",
+      "lane": "plugin",
+      "col": 0,
+      "type": "backend",
+      "icon": "active",
+      "label": "字幕を取得",
+      "sublabel": "YouTubeから"
+    },
+    {
+      "id": "paste",
+      "lane": "me",
+      "col": 1,
+      "type": "external",
+      "icon": "waiting",
+      "label": "字幕を貼り付け",
+      "sublabel": "字幕がないとき"
+    },
+    {
+      "id": "lang",
+      "lane": "plugin",
+      "col": 1,
+      "type": "backend",
+      "icon": "decision",
+      "label": "言語を確認",
+      "sublabel": "要約言語と比較"
+    },
+    {
+      "id": "tr",
+      "lane": "ai",
+      "col": 1,
+      "type": "cloud",
+      "icon": "active",
+      "label": "翻訳",
+      "sublabel": "長い字幕は分割"
+    },
+    {
+      "id": "su",
+      "lane": "ai",
+      "col": 2,
+      "type": "cloud",
+      "icon": "active",
+      "label": "要約",
+      "sublabel": "ジャンルに合わせる"
+    },
+    {
+      "id": "save",
+      "lane": "plugin",
+      "col": 2,
+      "type": "database",
+      "icon": "success",
+      "label": "ノートを保存",
+      "sublabel": "完成した結果のみ"
+    },
+    {
+      "id": "read",
+      "lane": "me",
+      "col": 2,
+      "type": "external",
+      "icon": "flag",
+      "label": "ノートで学習",
+      "sublabel": "動画と一緒に"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "ask",
+      "to": "cap",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "cap",
+      "to": "lang",
+      "variant": "emphasis",
+      "label": "あり"
+    },
+    {
+      "id": "e3",
+      "from": "cap",
+      "to": "paste",
+      "variant": "security",
+      "label": "なし",
+      "role": "branch"
+    },
+    {
+      "id": "e4",
+      "from": "paste",
+      "to": "lang",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "e5",
+      "from": "lang",
+      "to": "tr",
+      "variant": "emphasis",
+      "label": "違う"
+    },
+    {
+      "id": "e6",
+      "from": "lang",
+      "to": "su",
+      "variant": "default",
+      "label": "同じ",
+      "role": "branch"
+    },
+    {
+      "id": "e7",
+      "from": "tr",
+      "to": "su",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e8",
+      "from": "su",
+      "to": "save",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e9",
+      "from": "save",
+      "to": "read",
+      "variant": "emphasis"
+    }
+  ]
+}

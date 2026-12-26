@@ -1,0 +1,173 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "From a YouTube link to a study note",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "workflow.html"
+  },
+  "lanes": [
+    {
+      "id": "me",
+      "label": "You"
+    },
+    {
+      "id": "plugin",
+      "label": "Plugin"
+    },
+    {
+      "id": "ai",
+      "label": "AI provider"
+    }
+  ],
+  "mainPath": [
+    "ask",
+    "cap",
+    "lang",
+    "tr",
+    "su",
+    "save",
+    "read"
+  ],
+  "nodes": [
+    {
+      "id": "ask",
+      "lane": "me",
+      "col": 0,
+      "type": "external",
+      "icon": "person",
+      "label": "Pick a video",
+      "sublabel": "Link or feed"
+    },
+    {
+      "id": "cap",
+      "lane": "plugin",
+      "col": 0,
+      "type": "backend",
+      "icon": "active",
+      "label": "Get the captions",
+      "sublabel": "From YouTube"
+    },
+    {
+      "id": "paste",
+      "lane": "me",
+      "col": 1,
+      "type": "external",
+      "icon": "waiting",
+      "label": "Paste a transcript",
+      "sublabel": "If captions are missing"
+    },
+    {
+      "id": "lang",
+      "lane": "plugin",
+      "col": 1,
+      "type": "backend",
+      "icon": "decision",
+      "label": "Check the language",
+      "sublabel": "vs summary language"
+    },
+    {
+      "id": "tr",
+      "lane": "ai",
+      "col": 1,
+      "type": "cloud",
+      "icon": "active",
+      "label": "Translate",
+      "sublabel": "In chunks if long"
+    },
+    {
+      "id": "su",
+      "lane": "ai",
+      "col": 2,
+      "type": "cloud",
+      "icon": "active",
+      "label": "Summarize",
+      "sublabel": "Fits the genre"
+    },
+    {
+      "id": "save",
+      "lane": "plugin",
+      "col": 2,
+      "type": "database",
+      "icon": "success",
+      "label": "Save the note",
+      "sublabel": "If complete"
+    },
+    {
+      "id": "read",
+      "lane": "me",
+      "col": 2,
+      "type": "external",
+      "icon": "flag",
+      "label": "Study the note",
+      "sublabel": "Next to the video"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "ask",
+      "to": "cap",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "cap",
+      "to": "lang",
+      "variant": "emphasis",
+      "label": "Found"
+    },
+    {
+      "id": "e3",
+      "from": "cap",
+      "to": "paste",
+      "variant": "security",
+      "label": "None",
+      "role": "branch"
+    },
+    {
+      "id": "e4",
+      "from": "paste",
+      "to": "lang",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "e5",
+      "from": "lang",
+      "to": "tr",
+      "variant": "emphasis",
+      "label": "Different"
+    },
+    {
+      "id": "e6",
+      "from": "lang",
+      "to": "su",
+      "variant": "default",
+      "label": "Same",
+      "role": "branch"
+    },
+    {
+      "id": "e7",
+      "from": "tr",
+      "to": "su",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e8",
+      "from": "su",
+      "to": "save",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e9",
+      "from": "save",
+      "to": "read",
+      "variant": "emphasis"
+    }
+  ]
+}
